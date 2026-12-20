@@ -10,7 +10,9 @@ const clubInfo=[
  ['Философский клуб','#90d9b1','Раз в месяц читаем выбранный текст и встречаемся, чтобы обсудить аргументы автора. К встрече важно прочитать книгу заранее.','M3 12l13-9 13 9H3z M6 16h20M9 16v9m7-9v9m7-9v9M5 25h22M3 29h26','gallery/n2-0.webp'],
  ['Ностальжи-клуб','#62ded4','Фильмы и диафильмы из прошлого. Вспоминаем, где впервые их увидели, и сравниваем впечатления спустя годы.','M2 6h28v20H2z M10 12h12a3 3 0 0 1 0 6H10a3 3 0 1 1 0-6z M10 14v2m12-2v2 M7 26l3-5h12l3 5','show/b38.jpg']
 ]
-const clubEmblem=i=>'<svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+clubInfo[i][3]+'"/></svg>'
+// Club images from the club's Instagram posts; clubs without one keep the drawn emblem.
+const clubBadges=[0,1,2,4,7]
+const clubEmblem=i=>clubBadges.includes(i)?'<img class="clubBadge" src="club-badge-'+i+'.png" alt="" loading="lazy">':'<svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+clubInfo[i][3]+'"/></svg>'
 const socialClub='https://www.instagram.com/kinoclub_karaganda/'
 function clubPage(index){
  const [name,tone,intro,,bg]=clubInfo[index],list=films.filter(f=>f.club===name)
