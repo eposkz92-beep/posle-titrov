@@ -11,7 +11,7 @@ const clubInfo=[
  ['Ностальжи-клуб','#62ded4','Фильмы и диафильмы из прошлого. Вспоминаем, где впервые их увидели, и сравниваем впечатления спустя годы.','M2 6h28v20H2z M10 12h12a3 3 0 0 1 0 6H10a3 3 0 1 1 0-6z M10 14v2m12-2v2 M7 26l3-5h12l3 5','show/b38.jpg']
 ]
 // Club images from the club's Instagram posts; clubs without one keep the drawn emblem.
-const clubBadges=[0,1,2,4,7]
+const clubBadges=[0,1,2,3,4,6,7,8]
 const clubEmblem=i=>clubBadges.includes(i)?'<img class="clubBadge" src="club-badge-'+i+'.png" alt="" loading="lazy">':'<svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+clubInfo[i][3]+'"/></svg>'
 const socialClub='https://www.instagram.com/kinoclub_karaganda/'
 function clubPage(index){
