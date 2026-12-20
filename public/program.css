@@ -91,3 +91,4 @@
 @media(max-width:540px){#clubGrid a{gap:12px}#clubGrid em{font-size:12px}}
 
 #clubs>.row{margin-bottom:24px;flex-wrap:wrap;gap:12px}
+.clubBadge{width:64px;aspect-ratio:3/4;object-fit:cover;object-position:50% 20%;border-radius:12px;flex:none;background:#000;box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent)}.clubIntro .clubBadge{width:clamp(72px,8vw,120px);border-radius:16px}#clubGrid a>svg{box-sizing:border-box;width:64px;padding:0 8px}@media(max-width:760px){#clubGrid .clubBadge,#clubGrid a>svg{width:50px;border-radius:10px}#clubGrid a>svg{padding:0 6px}}
