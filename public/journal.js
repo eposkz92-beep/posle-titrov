@@ -21,12 +21,11 @@ function journalUI(data){
  const digits=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
  const last=films.at(-1).date.split('-').reverse().join('.');
  const stats=[new Set(films.map(f=>f.date)).size,films.filter(f=>!f.book&&f.club!=='ТВ-клуб').length,films.filter(f=>f.club==='Книжный клуб').length];
- document.querySelectorAll('.teaser strong').forEach((el,i)=>el.textContent=digits(stats[i]));
- document.querySelector('#stats small').textContent='Архив eTV · 09.02.2013 — '+last;
- document.querySelector('#films small').textContent='Караганда · 2013 — '+last.slice(-4);
- document.querySelector('.teaser div:nth-child(2)').innerHTML='<strong>'+digits(stats[0])+'</strong>Дни встреч';
+ const word=(n,f)=>f[n%10===1&&n%100!==11?0:n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?1:2];
+ document.querySelector('#teaserText').textContent='С 9 февраля 2013 года клуб собирался '+digits(stats[0])+' '+word(stats[0],['день','дня','дней'])+'. За это время было '+digits(stats[1])+' '+word(stats[1],['кинопоказ','кинопоказа','кинопоказов'])+' и '+digits(stats[2])+' '+word(stats[2],['встреча','встречи','встреч'])+' книжного клуба.';
+ document.querySelector('#stats small').textContent='Журнал встреч с 09.02.2013 по '+last;
  const time=data?new Date(data.checked).toLocaleString('ru',{timeZone:'Asia/Almaty',dateStyle:'short',timeStyle:'short'}):'';
- document.querySelector('#checked').textContent=time?'Сверено с журналом '+time+' · Караганда':'Сохранённая версия журнала · '+last;
+ document.querySelector('#checked').textContent=time?'Сверено с журналом '+time:'Сохранённая версия журнала от '+last;
 }
 const feed=location.hostname.endsWith('.github.io')?'./':'https://eposkz92-beep.github.io/posle-titrov/';
 const cacheKey='etv-karaganda:journal:v1';

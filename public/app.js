@@ -2,24 +2,23 @@ archive.forEach((f,i)=>f.idx=-i-1);
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),clean=s=>s.toLowerCase().replace(/ё/g,'е').replace(/[^а-яa-z0-9]/g,''),dateText=s=>new Date(s+'T12:00').toLocaleDateString('ru',{day:'numeric',month:'long',year:'numeric'}),duration=n=>n?(Math.floor(n/60)?Math.floor(n/60)+' ч ':'')+(n%60?n%60+' мин':''):'',fmt=n=>n.toLocaleString('ru'),uniq=a=>[...new Set(a)],dec=f=>f.year?Math.floor(f.year/10)*10+'-е':'',byId=id=>films.find(f=>f.id===id)||archive.find(f=>f.id===id);
 const groups=new Map();
 films.forEach((f,i)=>{f.idx=i;f.key=(f.id&&(!f.tv||!f.title.match(/сезон|Коломбо|Королевство|зеркало/i))?f.id:null)||[clean(f.title),f.year,clean(f.dir),f.year?'':i].join('|');if(!groups.has(f.key))groups.set(f.key,[]);groups.get(f.key).push(f)});
-const digitsForHome=n=>n.toLocaleString('ru').replace(/^([0-9])([0-9]{3})$/,'$1 $2');
 const latest=films.findLast(f=>!f.book&&!f.tv&&f.club!=='ТВ-клуб'&&f.year&&!/^Фестивал/i.test(f.title))
 const firstFilm=byId(425)
 const photoCount=photoAlbums.reduce((n,a)=>n+a.pics.length,0)
 const highlights=[
- {title:'Киноклуб eTV',tag:'Караганда · с 2013 года',img:'gallery/n2-0.webp',photo:true,
- text:'Каждую субботу и воскресенье встречаемся в Караганде, чтобы смотреть кино, читать книги и обсуждать их вместе. В архиве '+digitsForHome(films.length)+' записей.',
+ {title:'Киноклуб eTV',tag:'Караганда, с 2013 года',img:'gallery/n2-0.webp',photo:true,
+ text:'По субботам и воскресеньям собираемся в Караганде: смотрим кино, читаем книги и потом долго обсуждаем.',
  actions:'<a href="#films" class="btn">Открыть каталог</a><a class="btn secondary" href="#agenda">Афиша</a><button class="btn secondary" data-site="show"><i class="play"></i>Презентация</button>'},
- {title:'Фотохроника',tag:'Караганда · '+fmt(photoCount)+' фото',img:'gallery/n8-0.webp',photo:true,
- text:'Показы, выездные встречи и дни рождения клуба. Выберите год и откройте альбом, чтобы увидеть, кто был в зале.',
+ {title:'Фотохроника',tag:fmt(photoCount)+' фото с 2013 года',img:'gallery/n8-0.webp',photo:true,
+ text:'Показы, выезды и дни рождения клуба. Альбомы разложены по годам.',
  actions:'<a href="#photos" class="btn">Смотреть альбомы</a>'},
- {title:'Инфографика',tag:'Архив eTV · с 2013 года',img:'show/b38.jpg',
- text:'Как менялся наш репертуар? Сравните годы, жанры и режиссёров или пройдите путь клуба от первого показа до сегодняшнего дня.',
+ {title:'Статистика',tag:'Всё, что смотрели с 2013 года',img:'show/b38.jpg',
+ text:'Сколько фильмов было за год, каких режиссёров смотрели чаще всего, из каких стран кино. И все памятные даты клуба по порядку.',
  actions:'<button class="btn" data-site="overview">К графикам</button><button class="btn secondary" data-site="life">Линия жизни</button>'},
- {title:latest.title,tag:'Последний показ · '+dateText(latest.date),img:latest.poster||'bg27.webp',film:latest,poster:!!latest.poster,
+ {title:latest.title,tag:'Последний показ: '+dateText(latest.date),img:latest.poster||'bg27.webp',film:latest,poster:!!latest.poster,
  text:[latest.dir,latest.club].filter(Boolean).join(' · ')},
- {title:firstFilm.title,tag:'Первый показ · '+dateText(firstFilm.date),img:'bg0.webp',film:firstFilm,
- text:'Рыцарь вызывает Смерть на партию в шахматы. С этого фильма Ингмара Бергмана в Караганде началась история клуба.'}
+ {title:firstFilm.title,tag:'Первый показ: '+dateText(firstFilm.date),img:'bg0.webp',film:firstFilm,
+ text:'Рыцарь играет в шахматы со Смертью. С этого фильма Бергмана клуб и начался.'}
 ]
 const motionPreference=matchMedia('(prefers-reduced-motion: reduce)')
 let keyboardAction=false,sceneRequest=0
@@ -394,7 +393,7 @@ function configureChart(chart,bars){
  for(const [i,button] of Array.from(plot.children).entries())button.setAttribute('aria-label',items[i].join(' · '))
  const controls=document.createElement('div')
  controls.className='chartSteps'
- controls.innerHTML='<button type="button">← Раньше</button><span></span><button type="button">Позже →</button>'
+ controls.innerHTML='<button type="button">← Раньше</button><span></span><button type="button">Позже</button>'
  plot.before(controls)
  const [prev,next]=controls.querySelectorAll('button')
  const label=controls.querySelector('span')
