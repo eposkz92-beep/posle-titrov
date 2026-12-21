@@ -12,7 +12,7 @@
 #feature h1{overflow-wrap:anywhere}
 #feature h1.long{font-size:clamp(32px,4.4vw,84px);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 #tabs button[data-num="6"]:not(.active){color:var(--gold);border-color:#eec46b85}
-#tabs button[data-num="6"]:before{content:"✦";margin-right:8px}
+
 #charts.story{background:linear-gradient(145deg,#222127,#101116 600px);padding:clamp(18px,4vw,68px)}
 .story+.note{display:none}
 .story h2,.story h3,.moment h4{margin:0}
