@@ -40,11 +40,13 @@ const clubAgenda=(()=>{
   if(!/^[a-zA-Z0-9_-]{1,60}$/.test(key)||key in Object.prototype)return
   return {id:key,date,time,club,title:title.slice(0,210),year:String(year||match?.year||'').slice(0,4),index,start,end:start+60000*minutes,min:minutes,description:String(description||'').slice(0,700),poster:safeURL(poster,true)||match?.poster||'',link:safeURL(link),estimated:!(+min>0&&+min<=1440)}
  }
+ const savedKey='etv:agenda'
  let all=[],loading=true,failed=false,month='',selected='',busy=false,lastChecked=0
  let responses={},counts={},plans=new Set(),member=false
  const upcoming=()=>all.filter(e=>e.end>Date.now())
- function control(e){
-  const yes=plans.has(e.id),n=counts[e.id]
+ // plain: the button as a guest sees it, for the slide saved until the next visit.
+ function control(e,plain=false){
+  const yes=!plain&&plans.has(e.id),n=plain?0:counts[e.id]
   return '<button type="button" class="rsvp" data-going="'+e.id+'" aria-pressed="'+yes+'">'+(yes?'✓ Я приду':'Я приду')+(n>0?' <span aria-label="Планируют прийти">· '+n+'</span>':'')+'</button>'
  }
  function card(e){
@@ -160,12 +162,24 @@ const clubAgenda=(()=>{
     if(!all.length&&!selected)month=''
     all=next;failed=false;loading=false;render();window.etvAccount?.watchProgram?.(all)
    }
+   try{localStorage.setItem(savedKey,JSON.stringify(all))}catch{}
   }catch{
    if(!failed){failed=true;loading=false;render()}
   }finally{busy=false}
  }
+ // Meetings known before the slow sources answer: the last visit's list, else the site's own agenda.json.
+ async function openEarly(){
+  let list=[]
+  try{list=JSON.parse(localStorage.getItem(savedKey))||[]}catch{}
+  if(!list.some(e=>e.end>Date.now())){
+   const data=await early.agenda
+   list=(Array.isArray(data?.rows)?data.rows:[]).map(normalize).filter(Boolean).sort((a,b)=>a.start-b.start)
+  }
+  if(!loading||!list.length)return
+  all=list;loading=false;month='';render()
+ }
  function init(){
-  render();refresh()
+  render();openEarly();refresh()
   let clock=''
   setInterval(()=>{
    if(document.hidden)return
