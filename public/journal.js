@@ -38,14 +38,20 @@ async function loadJournal(){
  let data;
  const candidates=[];
  try{candidates.push(JSON.parse(localStorage.getItem(cacheKey)))}catch{}
- await Promise.all([...new Set([feed,'./'])].map(async base=>{
-   try{candidates.push(await getJson(base+'journal.json'))}catch{}
- }));
+ // The site's own copy is already on its way. The Pages copy is only waited for when that one fails.
+ const mirror=feed==='./'?Promise.resolve(null):getJson(feed+'journal.json').catch(()=>null);
+ const own=await early.journal;
+ candidates.push(own||await mirror);
  for(const candidate of candidates.filter(x=>x?.rows?.length>=1100&&Date.parse(x.checked)).sort((a,b)=>Date.parse(b.checked)-Date.parse(a.checked))){
    try{mergeJournal(candidate);data=candidate;break}catch{}
  }
  if(data)try{localStorage.setItem(cacheKey,JSON.stringify(data))}catch{}
  journalUI(data);
+ mirror.then(newer=>{
+  if(!(newer?.rows?.length>=1100)||!(Date.parse(newer.checked)>(Date.parse(data?.checked)||0)))return
+  try{localStorage.setItem(cacheKey,JSON.stringify(newer))}catch{}
+  document.getElementById('refresh').hidden=false
+ });
  const app=document.createElement('script');app.src='app.js';document.body.append(app);
  setInterval(async()=>{try{const current=await getJson(feed+'status.json');if(!data||current.checked>data.checked)document.getElementById('refresh').hidden=false}catch{}},900000)
 }

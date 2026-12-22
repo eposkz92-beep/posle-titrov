@@ -144,7 +144,7 @@
  header{height:60px;gap:4px;color:var(--ink);background:linear-gradient(#090a0dbf,transparent)}
  header .logo img{width:32px;height:32px}
  header .logo span{display:none}
- header #menuToggle,header #profileLink{width:44px;min-width:44px;height:44px;padding:0;border:0;border-radius:8px;background:none;color:inherit;font-size:0;display:grid;place-items:center}
+ header #menuToggle,header #profileLink{width:44px;min-width:44px;height:44px;padding:0;border:0;border-radius:8px;background:none;color:inherit;font-size:0;display:grid;place-items:center;align-content:center}
  header #profileLink{order:1;margin-left:auto}
  header #menuToggle{order:2;margin:0 -11px 0 0}
  #mainNav{top:58px;color:var(--ink)}
@@ -158,5 +158,5 @@
  body:has(#home:not([hidden]) .hero.bill) header{color:var(--on);background:none}
  .hero.bill:after{background:linear-gradient(0deg,var(--canvas),transparent 11%)}
  #scene .clubphoto{top:0;height:52%}
- .hero:has(.clubphoto):after{background:linear-gradient(transparent 22%,#0b0c0fdc 47%,var(--canvas) 53%)}
+ .hero:not(.bill):has(.clubphoto):after{background:linear-gradient(transparent 22%,#0b0c0fdc 47%,var(--canvas) 53%)}
 }

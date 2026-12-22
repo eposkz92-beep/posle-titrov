@@ -34,10 +34,10 @@ function cue(){
  autoSlide.setAttribute('aria-label',autoSlide.title)
  autoSlide.classList.toggle('paused',paused)
  hero.classList.remove('playing')
- if(paused||!inView||document.hidden||$('home').hidden||!$('theater').hidden||document.querySelector('dialog[open]')||$('feature').contains(document.activeElement))return
+ if(!shownSlide||paused||!inView||document.hidden||$('home').hidden||!$('theater').hidden||document.querySelector('dialog[open]')||$('feature').contains(document.activeElement))return
  void hero.offsetWidth
  hero.classList.add('playing')
- clockId=setTimeout(()=>feature((slideIndex+1)%highlights.length),8000)
+ clockId=setTimeout(()=>feature(meetingsNext?0:(slideIndex+1)%highlights.length),8000)
 }
 autoSlide.onclick=()=>{paused=!paused;cue()}
 motionPreference.addEventListener('change',()=>{paused=motionPreference.matches;cue()})
@@ -57,9 +57,9 @@ function drawSlideButtons(){
   return button
  }))
 }
-drawSlideButtons()
 // Upcoming meetings open the carousel, one slide each, on the main colour of the club's own poster.
-let meetingCount=0,meetingKey='',meetingsShown=false,slideChosen=false
+let meetingCount=0,meetingKey='',meetingsNext=false,slideChosen=false
+const meetingSlides=new Map()
 async function loadImage(src){
  const image=new Image()
  image.src=src
@@ -96,9 +96,9 @@ async function meetingSlide(e){
  const light=rgb.map(x=>(x/=255)<=.03928?x/12.92:((x+.055)/1.055)**2.4).reduce((sum,x,i)=>sum+x*[.2126,.7152,.0722][i],0)
  const day=new Date(e.date+'T12:00:00Z').toLocaleDateString('ru',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})
  const author=e.description.includes(' · ')?e.description.split(' · ')[0]:''
- return {meeting:true,title:e.title,tag:day[0].toUpperCase()+day.slice(1)+', '+e.time,img,
+ return {meeting:true,until:e.end,title:e.title,tag:day[0].toUpperCase()+day.slice(1)+', '+e.time,img,
   tint:'rgb('+rgb+')',on:light>.18?'#0b0805':'#fff',text:[author,e.club].filter(Boolean).join('. '),
-  actions:()=>clubAgenda.control(e)+(e.link?'<a class="btn secondary" href="'+esc(e.link)+'" target="_blank" rel="noopener">Анонс</a>':'')}
+  actions:plain=>clubAgenda.control(e,plain)+(e.link?'<a class="btn secondary" href="'+esc(e.link)+'" target="_blank" rel="noopener">Анонс</a>':'')}
 }
 // Keeps «Я приду» on the open slide in step with the member's plans.
 function refreshGoing(list){
@@ -111,21 +111,45 @@ function refreshGoing(list){
 }
 async function showMeetings(list){
  refreshGoing(list)
- const key=JSON.stringify(list.map(e=>[e.id,e.date,e.time,e.title,e.poster,e.description,e.link]))
- if(key===meetingKey)return
+ const keys=list.map(e=>JSON.stringify([e.id,e.date,e.time,e.end,e.title,e.poster,e.description,e.link])),key=keys.join()
+ if(key===meetingKey&&shownSlide)return
  meetingKey=key
- const next=await Promise.all(list.map(meetingSlide))
+ const next=await Promise.all(list.map((e,i)=>{
+  // An unchanged meeting keeps its slide, so fresh data does not redraw the one on screen.
+  if(!meetingSlides.has(keys[i]))meetingSlides.set(keys[i],meetingSlide(e))
+  return meetingSlides.get(keys[i])
+ }))
  if(key!==meetingKey)return
- const current=highlights[slideIndex]
+ const late=shownSlide&&!meetingCount&&next.length&&!slideChosen
  highlights.splice(0,meetingCount,...next)
  meetingCount=next.length
  hero.classList.toggle('hasMeetings',!!meetingCount)
  drawSlideButtons()
- const same=highlights.indexOf(current)
- const opening=!meetingsShown&&meetingCount&&!slideChosen&&!$('feature').contains(document.activeElement)
- if(meetingCount)meetingsShown=true
- if(same<0||opening)feature(0,false,true)
- else{slideIndex=same;selectButton($('slides'),same);cue()}
+ const same=highlights.indexOf(shownSlide)
+ if(same<0)feature(0,false,true)
+ else{
+  // Meetings that arrive late wait for their turn instead of replacing a slide being read.
+  if(late)meetingsNext=true
+  slideIndex=same;selectButton($('slides'),same);cue()
+ }
+ refreshGoing(list)
+ saveFirstSlide()
+}
+// early.js paints this copy on the next visit, before the data and scripts arrive.
+function saveFirstSlide(){
+ const item=highlights[0]
+ try{
+  if(!item.meeting){localStorage.removeItem('etv:firstSlide');return}
+  const buttons=$('slides').cloneNode(true)
+  selectButton(buttons,0)
+  localStorage.setItem('etv:firstSlide',JSON.stringify({until:item.until,tint:item.tint,on:item.on,html:slideHTML(item,true),buttons:buttons.innerHTML}))
+ }catch{}
+}
+function slideHTML(item,plain=false){
+ const f=item.film
+ const info=f?'<div class="info">'+[f.year,duration(f.min),...f.genres.slice(0,2)].filter(Boolean).map(x=>'<span>'+esc(x)+'</span>').join('')+'</div>':''
+ const actions=typeof item.actions==='function'?item.actions(plain):item.actions||'<button class="btn" data-site="details" data-num="'+f.idx+'">О фильме</button><a class="btn secondary" href="#films">Все фильмы</a>'
+ return '<div class="enter"><div class="tag">'+esc(item.tag)+'</div><h1 class="'+(item.title.length>(item.meeting?26:16)?'long':'')+'">'+esc(item.title)+'</h1>'+info+'<p>'+esc(item.text)+'</p><div class="actions">'+actions+'</div></div>'+(item.meeting?'<div class="sheet"><img src="'+esc(item.img)+'" alt=""></div>':'')
 }
 function slideImage(item){
  const image=new Image()
@@ -140,7 +164,7 @@ function slideImage(item){
 async function feature(i,manual=false,force=false){
  if(manual)paused=slideChosen=true
  clearTimeout(clockId)
- const request=++sceneRequest,item=highlights[i],f=item.film,scene=$('scene')
+ const request=++sceneRequest,item=highlights[i],scene=$('scene')
  const next=item.meeting?document.createElement('div'):slideImage(item)
  if(item.meeting){next.className='tint';next.style.background=item.tint}
  else next.fetchPriority='high'
@@ -155,8 +179,12 @@ async function feature(i,manual=false,force=false){
  // The meetings may have changed while the picture was loading.
  i=highlights.indexOf(item)
  if(i<0)return
+ const painted=!shownSlide&&item.meeting&&slideHTML(item,true)===early.slide
  slideIndex=i
  shownSlide=item
+ if(i<meetingCount)meetingsNext=false
+ // early.js has already drawn exactly this slide.
+ if(painted){cue();return}
  hero.classList.toggle('bill',!!item.meeting)
  if(item.meeting){const root=document.documentElement.style;root.setProperty('--tint',item.tint);root.setProperty('--on',item.on)}
  const animate=allowMotion()
@@ -166,9 +194,7 @@ async function feature(i,manual=false,force=false){
  scene.replaceChildren(next)
  if(item.poster){next.className='blurred';const cover=next.cloneNode();cover.className='oneSheet';scene.append(cover)}
  if(old&&animate){old.alt='';scene.append(old);const fade=old.animate([{opacity:1},{opacity:0}],{duration:650,fill:'both'});fade.onfinish=()=>old.remove()}
- const info=f?'<div class="info">'+[f.year,duration(f.min),...f.genres.slice(0,2)].filter(Boolean).map(x=>'<span>'+esc(x)+'</span>').join('')+'</div>':''
- const actions=typeof item.actions==='function'?item.actions():item.actions||'<button class="btn" data-site="details" data-num="'+f.idx+'">О фильме</button><a class="btn secondary" href="#films">Все фильмы</a>'
- $('feature').innerHTML='<div class="enter"><div class="tag">'+esc(item.tag)+'</div><h1 class="'+(item.title.length>(item.meeting?26:16)?'long':'')+'">'+esc(item.title)+'</h1>'+info+'<p>'+esc(item.text)+'</p><div class="actions">'+actions+'</div></div>'+(item.meeting?'<div class="sheet"><img src="'+esc(item.img)+'" alt=""></div>':'')
+ $('feature').innerHTML=slideHTML(item)
  cue()
 }
 // Swipe the carousel with a finger or pen. Vertical moves stay with the page (touch-action in program.css).
@@ -179,7 +205,7 @@ function endSwipe(){
  $('feature').style.transform=$('feature').style.opacity=''
 }
 hero.addEventListener('pointerdown',e=>{
- if(e.pointerType==='mouse')return
+ if(e.pointerType==='mouse'||!shownSlide)return
  if(!e.isPrimary){if(swipe){endSwipe();cue()}return}
  swipe={id:e.pointerId,x:e.clientX,y:e.clientY,at:e.timeStamp,dx:0,active:false}
 })
@@ -263,7 +289,9 @@ function attendance(f,count,home){
   (multiple?'<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>':'')+'</span></button></div>'
 }
 function card(f,i,count=1,home=false,tools=true){return '<article class="film"><button type="button" class="filmOpen" data-site="details" data-num="'+f.idx+'">'+art(f)+rating(f)+'<b>'+esc(f.title)+'</b><em>'+[f.year,home?f.genres[0]:f.dir].filter(Boolean).map(esc).join(' · ')+'</em>'+(home?'':'<em>'+(count>1?'Показов в выборке: '+count:dateText(f.date))+'</em>')+'</button>'+(tools&&f.idx>=0?posterTools(f)+attendance(f,count,home):'')+'</article>'}
-feature(0);{const seen=new Set,top=[];for(let i=films.length-1;i>=0&&top.length<16;i--){const f=films[i],k=f.id??f.title+'|'+f.year;if(f.book||!f.poster||seen.has(k))continue;seen.add(k);top.push(f)}$('featured').innerHTML=top.map((f,i)=>card(f,i,1,true)).join('');rail($('featured'))}
+// The carousel opens with the meetings (see showMeetings), or with the club slide if they are slow.
+setTimeout(()=>{if(!shownSlide){drawSlideButtons();feature(0,false,true)}},early.slide?8000:2500)
+{const seen=new Set,top=[];for(let i=films.length-1;i>=0&&top.length<16;i--){const f=films[i],k=f.id??f.title+'|'+f.year;if(f.book||!f.poster||seen.has(k))continue;seen.add(k);top.push(f)}$('featured').innerHTML=top.map((f,i)=>card(f,i,1,true)).join('');rail($('featured'))}
 function rail(list){
  const row=list.previousElementSibling,name=row.querySelector('h2').textContent,nav=document.createElement('div'),b=[-1,1].map(d=>{const x=document.createElement('button');x.type='button';x.textContent=d<0?'‹':'›';x.setAttribute('aria-label',name+(d<0?': назад':': вперёд'));x.onclick=()=>{if(x.getAttribute('aria-disabled')==='true')return;const step=list.children[1]?.offsetLeft-list.firstElementChild.offsetLeft;if(!step)return;const size=Math.max(1,Math.floor(list.clientWidth/step)-1);list.scrollTo({left:(Math.round(list.scrollLeft/step)+d*size)*step,behavior:allowMotion()?'smooth':'instant'})};return x})
  nav.className='railNav';nav.append(...b);row.append(nav)
