@@ -117,19 +117,24 @@ async function showMeetings(list){
  if(same<0||opening)feature(0,false,true)
  else{slideIndex=same;selectButton($('slides'),same);cue()}
 }
+function slideImage(item){
+ const image=new Image()
+ image.alt=''
+ if(item.photo){
+  image.sizes='100vw'
+  image.srcset=item.img.replace('.webp','-cover.webp')+' 660w, '+item.img+' 1440w'
+ }
+ image.src=item.img
+ return image
+}
 async function feature(i,manual=false,force=false){
  if(manual)paused=slideChosen=true
  clearTimeout(clockId)
  const request=++sceneRequest,item=highlights[i],f=item.film,scene=$('scene')
- const next=item.meeting?document.createElement('div'):new Image()
+ const next=item.meeting?document.createElement('div'):slideImage(item)
  if(item.meeting){next.className='tint';next.style.background=item.tint}
- else{next.fetchPriority='high';next.alt=''}
- if(item.photo){
-  next.className='clubphoto'
-  next.sizes='100vw'
-  next.srcset=item.img.replace('.webp','-cover.webp')+' 660w, '+item.img+' 1440w'
- }
- if(!item.meeting)next.src=item.img
+ else next.fetchPriority='high'
+ if(item.photo)next.className='clubphoto'
  selectButton($('slides'),i)
  if(scene.firstElementChild){
   if(shownSlide===item){cue();return}
@@ -143,7 +148,7 @@ async function feature(i,manual=false,force=false){
  slideIndex=i
  shownSlide=item
  hero.classList.toggle('bill',!!item.meeting)
- if(item.meeting){hero.style.setProperty('--tint',item.tint);hero.style.setProperty('--on',item.on)}
+ if(item.meeting){const root=document.documentElement.style;root.setProperty('--tint',item.tint);root.setProperty('--on',item.on)}
  const animate=allowMotion()
  scene.classList.toggle('still',!animate)
  $('feature').classList.toggle('still',!animate)
@@ -156,6 +161,58 @@ async function feature(i,manual=false,force=false){
  $('feature').innerHTML='<div class="enter"><div class="tag">'+esc(item.tag)+'</div><h1 class="'+(item.title.length>(item.meeting?26:16)?'long':'')+'">'+esc(item.title)+'</h1>'+info+'<p>'+esc(item.text)+'</p><div class="actions">'+actions+'</div></div>'+(item.meeting?'<div class="sheet"><img src="'+esc(item.img)+'" alt=""></div>':'')
  cue()
 }
+// Swipe the carousel with a finger or pen. Vertical moves stay with the page (touch-action in program.css).
+let swipe=null
+function neighbour(step){return (slideIndex+step+highlights.length)%highlights.length}
+function endSwipe(){
+ swipe=null
+ $('feature').style.transform=$('feature').style.opacity=''
+}
+hero.addEventListener('pointerdown',e=>{
+ if(e.pointerType==='mouse')return
+ if(!e.isPrimary){if(swipe){endSwipe();cue()}return}
+ swipe={id:e.pointerId,x:e.clientX,y:e.clientY,at:e.timeStamp,dx:0,active:false}
+})
+hero.addEventListener('pointermove',e=>{
+ if(e.pointerId!==swipe?.id)return
+ const dx=e.clientX-swipe.x
+ if(!swipe.active){
+  if(Math.abs(dx)<10||Math.abs(dx)<Math.abs(e.clientY-swipe.y))return
+  swipe.active=true
+  hero.setPointerCapture(e.pointerId)
+  clearTimeout(clockId)
+  for(const step of [-1,1])slideImage(highlights[neighbour(step)])
+ }
+ swipe.dx=dx
+ $('feature').style.transform='translateX('+dx+'px)'
+ $('feature').style.opacity=Math.max(.25,1-Math.abs(dx)/hero.clientWidth)
+})
+hero.addEventListener('pointerup',async e=>{
+ if(e.pointerId!==swipe?.id)return
+ if(!swipe.active){swipe=null;return}
+ const fast=Math.abs(swipe.dx)/(e.timeStamp-swipe.at)>.4
+ const box=$('feature'),opacity=box.style.opacity,dx=swipe.dx,step=dx<0?1:-1
+ const ease={duration:260,easing:'cubic-bezier(.22,1,.36,1)'}
+ if(Math.abs(dx)<(fast?24:hero.clientWidth*.2)){
+  endSwipe()
+  if(allowMotion())box.animate([{transform:'translateX('+dx+'px)',opacity},{transform:'none',opacity:1}],ease)
+  cue();return
+ }
+ swipe=null
+ // The old slide stays where the finger left it until the next picture is ready.
+ await feature(neighbour(step),true)
+ if(swipe)return
+ endSwipe()
+ if(!allowMotion())return
+ box.classList.add('still')
+ box.animate([{transform:'translateX('+step*90+'px)',opacity:0},{transform:'none',opacity:1}],ease)
+})
+hero.addEventListener('pointercancel',e=>{
+ if(e.pointerId!==swipe?.id)return
+ const active=swipe.active
+ endSwipe()
+ if(active)cue()
+})
 function selectButton(group,index){
  Array.from(group.children).forEach((button,j)=>{
   button.classList.toggle('active',index===j)

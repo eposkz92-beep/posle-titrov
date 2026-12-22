@@ -113,6 +113,7 @@
 .clubBadge{width:64px;aspect-ratio:3/4;object-fit:cover;object-position:50% 20%;border-radius:12px;flex:none;background:#000;box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent)}.clubIntro .clubBadge{width:clamp(72px,8vw,120px);border-radius:16px}#clubGrid a>svg{box-sizing:border-box;width:64px;padding:0 8px}@media(max-width:760px){#clubGrid .clubBadge,#clubGrid a>svg{width:50px;border-radius:10px}#clubGrid a>svg{padding:0 6px}}
 
 /* Meeting slides in the home carousel */
+.hero{touch-action:pan-y pinch-zoom}
 #scene .tint{position:absolute;inset:0}
 .hero.bill:after{background:linear-gradient(#0b0c0f8c,transparent 120px),linear-gradient(0deg,var(--canvas),transparent 11%)}
 .bill #feature{width:100%;padding-top:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(28px,6vw,110px);align-items:center;color:var(--on)}
@@ -128,9 +129,9 @@
 .bill .sheet img{display:block;height:min(46vh,38vw,560px);width:auto;box-shadow:0 16px 38px #0006}
 .reel{max-width:calc(100% - 2*var(--pad))}
 @media(max-width:760px){
- .hero.hasMeetings{height:710px;min-height:0}
+ .hero.hasMeetings{height:676px;min-height:0}
  .reel #slides{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
- .hero.bill{padding-top:96px;padding-bottom:96px;align-items:stretch}
+ .hero.bill{padding-top:62px;padding-bottom:96px;align-items:stretch}
  .bill #feature{display:flex;flex-direction:column-reverse;align-items:start;justify-content:flex-end;gap:18px}
  .bill .sheet{flex:0 1 330px;min-height:0;margin:0}
  .bill .sheet img{height:100%}
@@ -138,4 +139,26 @@
  .bill #feature h1{font-size:clamp(34px,10.5vw,60px);margin:6px 0 8px}
  .bill #feature h1.long{font-size:clamp(26px,7.2vw,46px)}
  .bill #feature p{font-size:16px;margin-bottom:16px}
+}
+
+/* Phone header: the mark and two plain icons, no bar or buttons */
+@media(max-width:760px){
+ header{height:60px;gap:4px;color:var(--ink);background:linear-gradient(#090a0dbf,transparent)}
+ header .logo img{width:32px;height:32px}
+ header .logo span{display:none}
+ header #menuToggle,header #profileLink{width:44px;min-width:44px;height:44px;padding:0;border:0;border-radius:8px;background:none;color:inherit;font-size:0;display:grid;place-items:center}
+ header #profileLink{order:1;margin-left:auto}
+ header #menuToggle{order:2;margin:0 -11px 0 0}
+ #mainNav{top:58px;color:var(--ink)}
+ #agenda,#clubs{padding-top:84px}
+ header #menuToggle::before,header #profileLink::before,header #profileLink[aria-busy]::before{content:"";display:block;width:24px;height:24px;background:currentColor;filter:none;-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat}
+ header #menuToggle{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M3 8h18M3 16h18'/%3E%3C/svg%3E")}
+ header #menuToggle[aria-expanded=true]{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M5 5l14 14M19 5L5 19'/%3E%3C/svg%3E")}
+ header #profileLink{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='7.5' r='4'/%3E%3Cpath d='M4 21c0-9 16-9 16 0z'/%3E%3C/svg%3E")}
+ header #profileLink:hover{background:none}
+ header #profileLink[aria-current]{color:var(--gold);box-shadow:none}
+ body:has(#home:not([hidden]) .hero.bill) header{color:var(--on);background:none}
+ .hero.bill:after{background:linear-gradient(0deg,var(--canvas),transparent 11%)}
+ #scene .clubphoto{top:0;height:52%}
+ .hero:has(.clubphoto):after{background:linear-gradient(transparent 22%,#0b0c0fdc 47%,var(--canvas) 53%)}
 }
