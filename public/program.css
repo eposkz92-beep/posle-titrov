@@ -144,7 +144,7 @@
  header{height:60px;gap:4px;color:var(--ink);background:linear-gradient(#090a0dbf,transparent)}
  header .logo img{width:32px;height:32px}
  header .logo span{display:none}
- header #menuToggle,header #profileLink{width:44px;min-width:44px;height:44px;padding:0;border:0;border-radius:8px;background:none;color:inherit;font-size:0;display:grid;place-items:center;align-content:center}
+ header #menuToggle,header #profileLink{width:44px;min-width:44px;height:44px;padding:0;border:0;border-radius:8px;background:none;color:inherit;font-size:0;display:grid;gap:0;place-items:center;align-content:center}
  header #profileLink{order:1;margin-left:auto}
  header #menuToggle{order:2;margin:0 -11px 0 0}
  #mainNav{top:58px;color:var(--ink)}
