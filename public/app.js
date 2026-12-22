@@ -98,10 +98,20 @@ async function meetingSlide(e){
  const author=e.description.includes(' · ')?e.description.split(' · ')[0]:''
  return {meeting:true,title:e.title,tag:day[0].toUpperCase()+day.slice(1)+', '+e.time,img,
   tint:'rgb('+rgb+')',on:light>.18?'#0b0805':'#fff',text:[author,e.club].filter(Boolean).join('. '),
-  actions:'<a href="#agenda" class="btn">Вся афиша</a><a class="btn secondary" href="#contacts">Как добраться</a>'}
+  actions:()=>clubAgenda.control(e)+(e.link?'<a class="btn secondary" href="'+esc(e.link)+'" target="_blank" rel="noopener">Анонс</a>':'')}
+}
+// Keeps «Я приду» on the open slide in step with the member's plans.
+function refreshGoing(list){
+ const button=$('feature').querySelector('[data-going]')
+ const e=button&&list.find(e=>e.id===button.dataset.going)
+ if(!e||button.outerHTML===clubAgenda.control(e))return
+ const focused=button===document.activeElement
+ button.outerHTML=clubAgenda.control(e)
+ if(focused)$('feature').querySelector('[data-going]').focus({preventScroll:true})
 }
 async function showMeetings(list){
- const key=JSON.stringify(list.map(e=>[e.id,e.date,e.time,e.title,e.poster,e.description]))
+ refreshGoing(list)
+ const key=JSON.stringify(list.map(e=>[e.id,e.date,e.time,e.title,e.poster,e.description,e.link]))
  if(key===meetingKey)return
  meetingKey=key
  const next=await Promise.all(list.map(meetingSlide))
@@ -157,7 +167,7 @@ async function feature(i,manual=false,force=false){
  if(item.poster){next.className='blurred';const cover=next.cloneNode();cover.className='oneSheet';scene.append(cover)}
  if(old&&animate){old.alt='';scene.append(old);const fade=old.animate([{opacity:1},{opacity:0}],{duration:650,fill:'both'});fade.onfinish=()=>old.remove()}
  const info=f?'<div class="info">'+[f.year,duration(f.min),...f.genres.slice(0,2)].filter(Boolean).map(x=>'<span>'+esc(x)+'</span>').join('')+'</div>':''
- const actions=item.actions||'<button class="btn" data-site="details" data-num="'+f.idx+'">О фильме</button><a class="btn secondary" href="#films">Все фильмы</a>'
+ const actions=typeof item.actions==='function'?item.actions():item.actions||'<button class="btn" data-site="details" data-num="'+f.idx+'">О фильме</button><a class="btn secondary" href="#films">Все фильмы</a>'
  $('feature').innerHTML='<div class="enter"><div class="tag">'+esc(item.tag)+'</div><h1 class="'+(item.title.length>(item.meeting?26:16)?'long':'')+'">'+esc(item.title)+'</h1>'+info+'<p>'+esc(item.text)+'</p><div class="actions">'+actions+'</div></div>'+(item.meeting?'<div class="sheet"><img src="'+esc(item.img)+'" alt=""></div>':'')
  cue()
 }
