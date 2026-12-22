@@ -328,8 +328,10 @@ async function main() {
     const isUpcoming = ev.date >= today;
 
     let posterRel = '';
-    if (ev.photoUrl && (isUpcoming || isNewPast)) {
-      const file = `public/posters/vk-${ev.postId}.jpg`;
+    const file = `public/posters/vk-${ev.postId}.jpg`;
+    if (fs.existsSync(file)) {
+      posterRel = `posters/vk-${ev.postId}.jpg`;
+    } else if (ev.photoUrl && (isUpcoming || isNewPast)) {
       if (await downloadPoster(ev.photoUrl, file)) {
         posterRel = `posters/vk-${ev.postId}.jpg`;
       }
@@ -363,7 +365,10 @@ async function main() {
       const extras = {};
       if (ev.summary) extras.summary = ev.summary;
       if (ev.countries.length) extras.countries = ev.countries;
-      if (isBook && isNewPast) {
+      const prevBookCover = vkJournalMap.get(slot)?.extras?.cover;
+      if (isBook && prevBookCover) {
+        extras.cover = prevBookCover;
+      } else if (isBook && isNewPast) {
         let cover = null;
         try {
           const hit = await findCover(ev.title, ev.author);
