@@ -1,14 +1,14 @@
 .programBlock{margin-block:clamp(42px,6vw,92px);scroll-margin-top:24px}
 #nextList,.agendaLayout,#welcome,.clubFacts,.meeting,.week{display:grid;gap:16px}
 #clubGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(28px,5vw,96px)}
-.meeting,.noShows,#dates,.clubIntro,#welcome,#notices:not(:empty){background:#16181e;border:1px solid #ffffff1e;border-radius:20px}
-#clubGrid a{display:flex;gap:clamp(16px,2vw,28px);align-items:start;padding:28px 0;border-top:1px solid #ffffff24;color:inherit;text-decoration:none}.noShows{display:flex;gap:20px;align-items:center;padding:clamp(15px,2vw,32px)}
-.meeting{background:linear-gradient(125deg,color-mix(in srgb,var(--accent) 11%,#101116),#131419 72%)}
+.clubIntro,#welcome,#notices:not(:empty){background:#16181e;border:1px solid #ffffff1e;border-radius:16px}
+#clubGrid a{display:flex;gap:clamp(16px,2vw,28px);align-items:start;padding:28px 0;border-top:1px solid #ffffff24;color:inherit;text-decoration:none}
+.noShows{display:flex;gap:16px 24px;justify-content:space-between;align-items:center;flex-wrap:wrap;padding:28px 0;border-top:1px solid #ffffff22}
 #clubGrid a{transition:border-color .2s}
 #clubGrid a:hover,#clubGrid a:focus-visible{border-color:var(--accent)}#clubGrid a:hover b{color:var(--accent)}
 #clubGrid svg,.clubIntro svg,.programPoster svg{width:48px;color:var(--accent);flex:none}
 #clubGrid b{display:block;font:clamp(30px,2.6vw,46px)/1.05 Os;transition:color .2s}#clubGrid .clubBadge{width:clamp(72px,7vw,104px);border-radius:6px}.clubAbout{display:block;margin-top:10px;color:#c7c9d2;line-height:1.5;max-width:36em}
-#clubGrid em,.noShows p,#clubUpcoming p,.programText p,.guestFAQ p,.welcomeCopy p,.clubIntro p{font-style:normal;color:#c7c9d2;display:block;margin-top:7px;line-height:1.56}
+#clubGrid em,.noShows p,#clubUpcoming p,.guestFAQ p,.welcomeCopy p,.clubIntro p{font-style:normal;color:#c7c9d2;display:block;margin-top:7px;line-height:1.56}
 #clubGrid em{font-size:14px;color:var(--accent);margin-top:12px}
 
 #welcome{grid-template-columns:1fr 1fr;background:linear-gradient(90deg,#08090ad9,#101116f7 60%),url("gallery/n8-0.webp") left center/cover;align-items:center;padding:clamp(18px,4vw,70px);gap:5vw}
@@ -21,35 +21,57 @@
 .guestFAQ [open] summary:after{content:'−'}
 .guestFAQ a,.guestFAQ summary:hover,#programReminder a{color:var(--gold)}
 #programReminder:not(:empty){margin-bottom:20px}
-#nextList{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+#nextList{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(28px,4.5vw,64px);row-gap:0;align-items:start}
 .noShows,.meeting:only-child{grid-column:1/-1}
-.noShows{justify-content:space-between;flex-wrap:wrap;background:linear-gradient(90deg,#121319f7,#17181fc4),url("show/b38.jpg") center 60%/cover}
-.noShows strong{font-size:21px}
-.agendaLayout{grid-template-columns:minmax(300px,32%) minmax(0,1fr);align-items:start;margin-top:30px;gap:28px}
-#dates,#notices:not(:empty){padding:20px}
+.noShows strong{font:400 26px/1.15 Os;display:block}
+
+.pageLead{color:#b6b8c3;margin-top:8px;font-size:16px}
+.agendaLayout{grid-template-columns:minmax(0,1fr) 264px;align-items:start;margin-top:32px;gap:clamp(32px,5vw,76px)}
+.agendaMain{min-width:0}
+.agendaMain .note{margin-top:24px;padding-top:18px;border-top:1px solid #ffffff16;font-size:14px;color:#a7a9b6;max-width:none}
+.noDateMatch{padding:28px 0;border-top:1px solid #ffffff22;color:#c2c4ce}
+#notices:not(:empty){padding:20px;margin-top:24px}
 #notices p{margin-top:12px}
-#dates .row{margin:0;text-transform:capitalize}
-#dates button,.addCal{min-height:42px}
-#dates .row button{width:44px;font-size:28px}
-.week{grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;margin-block:12px}
-.week span{padding:10px 0;color:#aaaebb;font-size:13px}
-.week button{border-radius:10px}
-.week button:disabled{color:#9295a1;cursor:default}
-.week button:enabled{background:#ffca6228;color:var(--gold);font-weight:bold}
+
+#dates{border-top:1px solid #ffffff22;padding:24px 0 0;position:sticky;top:96px}
+#dates .row{display:flex;align-items:center;justify-content:space-between;margin:0 0 14px}
+#dates .row b{font:400 22px/1.15 Os;text-transform:capitalize;color:var(--ink)}
+#dates .row button{width:34px;height:34px;font-size:22px;color:#b6b8c3;border-radius:6px}
+#dates .row button:hover{color:var(--gold);background:#ffffff0d}
+.week{grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.week span{padding:6px 0 10px;color:#8c8f9c;font-size:12px}
+.week button{min-height:34px;border-radius:6px;font-size:14px;font-variant-numeric:tabular-nums;position:relative}
+.week button:disabled{color:#5e616e;cursor:default}
+.week button:enabled{color:var(--ink);font-weight:600}
+.week button:enabled::after{content:'';position:absolute;left:50%;bottom:4px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--gold)}
 .week button[aria-pressed=true],.week button:enabled:hover{color:#171411;background:var(--gold)}
-.meeting{grid-template-columns:minmax(105px,27%) minmax(0,1fr);align-items:center;overflow:hidden}
-.meeting+.meeting{margin-top:16px}
-#nextList .meeting{margin:0}
-.programPoster{height:100%;min-height:230px;position:relative;display:grid;place-items:center;background:#08090d55}
-.programPoster img{position:absolute;width:100%;height:100%;object-fit:cover}
-.programText{padding:22px 22px 22px 0;overflow-wrap:anywhere}
-.programText h3{font-size:clamp(23px,2.1vw,40px);margin:10px 0}
-.programText>a,.programText time{color:var(--accent);font-weight:bold}
-.programText .actions{margin-top:18px;font-size:14px}
-.rsvp{padding:11px 14px;min-height:44px}
-.rsvp span{border-left:1px solid currentColor;padding-left:10px}
-.rsvp[aria-pressed=true]{background:#224235;color:#c6f7d8}
-.addCal:hover{color:var(--gold)}
+.week button[aria-pressed=true]::after,.week button:enabled:hover::after{display:none}
+.resetDate{display:inline-block;margin-top:14px;font-size:14px}
+
+.meeting{grid-template-columns:168px minmax(0,1fr);gap:clamp(20px,2.5vw,34px);align-items:start;padding:28px 0;border-top:1px solid #ffffff22;transition:border-color .2s}
+.meeting:hover{border-top-color:color-mix(in srgb,var(--accent) 68%,transparent)}
+#nextList .meeting{grid-template-columns:148px minmax(0,1fr);gap:clamp(16px,2vw,26px)}
+#nextList .meeting:only-child{max-width:760px}
+.programPoster{position:relative;width:100%;display:block}
+.programPoster img{width:100%;height:auto;display:block;border-radius:6px;border:1px solid #ffffff16;box-shadow:0 10px 26px #0000005c}
+.programPoster .clubBadge{width:100%;height:auto;aspect-ratio:3/4;border-radius:6px}
+.programText{padding:0;min-width:0;overflow-wrap:anywhere}
+.meetingMeta{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:14px;line-height:1.4}
+.meetingMeta time{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+.meetingClub{color:var(--accent);font-weight:500}
+.meetingClub:hover{color:var(--accent);text-decoration:underline;text-underline-offset:4px}
+.programText h3{font:400 clamp(26px,2.2vw,38px)/1.08 Os;letter-spacing:-.01em;margin:10px 0 0;color:var(--ink)}
+.programText p{color:#c2c4ce;margin:12px 0 0;line-height:1.56;max-width:52ch;font-size:15px}
+.programText .actions{margin-top:20px;gap:10px 20px;font-size:14px}
+.rsvp{display:inline-flex;align-items:center;gap:6px;padding:9px 15px;min-height:40px;border-radius:7px;border:1px solid #ffffff38;background:transparent;color:var(--ink);font-weight:500}
+.rsvp:hover{border-color:var(--gold);color:var(--gold)}
+.rsvp span{color:var(--subtle);font-variant-numeric:tabular-nums;font-weight:400}
+.rsvp[aria-pressed=true]{background:#1d352a;border-color:#4f8c6e;color:#d4f5e2}
+.rsvp[aria-pressed=true] span{color:inherit;opacity:.85}
+.addCal,.meetingLink{min-height:36px;display:inline-flex;align-items:center;color:#c7c9d2;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ffffff30}
+.addCal:hover,.meetingLink:hover{color:var(--gold);text-decoration-color:currentColor}
+
 .clubIntro{margin-top:18px;padding:clamp(22px,4vw,70px);background:linear-gradient(90deg,#0e0f13f7,#0e0f13a6),var(--club-bg) center 38%/cover}
 #direction .clubIntro h1{color:var(--accent);margin:12px 0;font-size:clamp(32px,6vw,108px);overflow-wrap:anywhere}
 .clubIntro p{max-width:60ch;font-size:18px;color:#eee}
@@ -57,24 +79,23 @@
 .clubFacts span{color:#c1c2cc;font-size:14px}
 .clubFacts b{display:block;color:#fff;font-size:clamp(16px,1.45vw,25px);margin-top:6px}
 #clubUpcoming{margin:22px 0 44px}
+
 @media(min-width:941px) and (max-width:1350px){
  header #mainNav{gap:clamp(8px,1vw,14px)}
  header #mainNav a,header #mainNav button{font-size:clamp(12px,1.14vw,15px)}
  header{gap:10px}
 }
 @media(min-width:941px) and (max-width:1040px){header .logo span{display:none}}
-@media(max-width:1100px){#clubGrid{grid-template-columns:repeat(2,minmax(0,1fr))}#nextList{grid-template-columns:1fr}}
-@media(max-width:850px){.agendaLayout,#welcome{grid-template-columns:minmax(0,1fr)}.clubFacts{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:1100px){#clubGrid{grid-template-columns:repeat(2,minmax(0,1fr))}#nextList{grid-template-columns:1fr}#nextList .meeting{grid-template-columns:160px minmax(0,1fr)}}
+@media(max-width:850px){.agendaLayout,#welcome{grid-template-columns:minmax(0,1fr)}.clubFacts{grid-template-columns:repeat(2,1fr)}#dates{position:static;max-width:320px}}
 @media(max-width:640px){
  #clubGrid{grid-template-columns:1fr}
  #clubGrid svg{width:38px}
  .programBlock>.row{align-items:start;flex-wrap:wrap;gap:12px}
- #dates{padding:12px}
- .meeting{display:block;position:relative;padding:16px}
- .programPoster{height:124px;min-height:0;width:82px;float:left;margin:0 15px 15px 0;border-radius:9px;overflow:hidden}
- .programText{padding:0;font-size:14px}
- .programText p,.programText .actions{clear:both}
- .programText h3{font-size:21px}
+ .meeting,#nextList .meeting{grid-template-columns:104px minmax(0,1fr);gap:16px;padding:22px 0}
+ .programText h3{font-size:24px}
+ .programText p{font-size:14px}
+ .programText .actions{margin-top:14px;gap:8px 16px}
  .welcomeCopy p,.clubIntro p{font-size:16px}
  .welcomeCopy .btn{width:100%}
 }
@@ -84,8 +105,6 @@
 #nextTimer:not([hidden]){display:block;margin-bottom:18px}
 #programReminder p{margin-top:6px}
 #notices [data-skip],#programReminder [data-skip]{margin-left:10px;color:#c9cad2;text-decoration:underline}
-#agenda{background:linear-gradient(180deg,#0b0c0f88,#0b0c0fef 480px,#0b0c0f 690px),url('show/b38.jpg') top center/100% auto no-repeat}
-#dates .row{display:flex}
 #clubGrid a{min-width:0}
 #clubGrid b{overflow-wrap:anywhere}
 @media(max-width:540px){#clubGrid a{gap:12px}#clubGrid em{font-size:12px}}

@@ -44,7 +44,7 @@ function renderClubDates(){
  if(!box)return
  const name=clubInfo[+$('direction').dataset.index][0]
  const next=upcoming.filter(x=>x.club===name)
- box.innerHTML=next.length?next.map(clubAgenda.card).join(''):'<p>Новых встреч в афише пока нет. <a class="all" target="_blank" rel="noopener" href="'+socialClub+'">Анонсы в Instagram ↗</a></p>'
+ box.innerHTML=next.length?next.map(clubAgenda.card).join(''):'<p>Новых встреч в афише пока нет. <a class="all" target="_blank" rel="noopener" href="'+socialClub+'">Анонсы в Instagram</a></p>'
 }
 document.addEventListener('click',e=>{
  const a=e.target.closest('[data-archive]')

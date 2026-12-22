@@ -63,29 +63,31 @@ const clubAgenda=(()=>{
   a.download='eTV-'+e.date+'.ics';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
  }
  function control(e){
-  const yes=plans.has(e.id)
-  return '<button type="button" class="btn rsvp" data-going="'+e.id+'" aria-pressed="'+yes+'">'+(yes?'✓ Я приду':'Я приду')+'<span aria-label="Планируют прийти">'+(counts[e.id]??'–')+'</span></button>'
+  const yes=plans.has(e.id),n=counts[e.id]
+  return '<button type="button" class="rsvp" data-going="'+e.id+'" aria-pressed="'+yes+'">'+(yes?'✓ Я приду':'Я приду')+(n>0?' <span aria-label="Планируют прийти">· '+n+'</span>':'')+'</button>'
  }
  function card(e){
   const tone=clubInfo[e.index][1]
   const weekday=new Date(e.date+'T12:00:00Z').toLocaleDateString('ru',{weekday:'long',timeZone:'UTC'})
-  return '<article class="meeting" style="--accent:'+tone+'"><div class="programPoster">'+(e.poster?'<img src="'+esc(e.poster)+'" alt="" loading="lazy">':clubEmblem(e.index))+'</div><div class="programText"><a href="#club-'+e.index+'">'+esc(e.club)+' ↗</a><h3>'+esc(e.title)+'</h3><time datetime="'+e.date+'T'+e.time+':00+05:00">'+weekday+', '+dateText(e.date)+' · '+e.time+'</time>'+
-  '<p>'+[e.year,e.estimated?'':duration(e.min),e.description].filter(Boolean).map(esc).join(' · ')+'</p><div class="actions">'+control(e)+'<button class="addCal" data-cal="'+e.id+'">В календарь</button>'+
-  (e.link?'<a href="'+esc(e.link)+'" target="_blank" rel="noopener">Анонс ↗</a>':'')+'</div></div></article>'
+  const shortDate=new Date(e.date+'T12:00:00Z').toLocaleDateString('ru',{day:'numeric',month:'long',timeZone:'UTC'})
+  return '<article class="meeting" style="--accent:'+tone+'"><div class="programPoster">'+(e.poster?'<img src="'+esc(e.poster)+'" alt="" loading="lazy">':clubEmblem(e.index))+'</div><div class="programText"><div class="meetingMeta"><time datetime="'+e.date+'T'+e.time+':00+05:00">'+shortDate+', '+weekday+' · '+e.time+'</time><a class="meetingClub" href="#club-'+e.index+'">'+esc(e.club)+'</a></div><h3>'+esc(e.title)+'</h3>'+
+  '<p>'+[e.year,e.estimated?'':duration(e.min),e.description].filter(Boolean).map(esc).join(' · ')+'</p><div class="actions">'+control(e)+'<button type="button" class="addCal" data-cal="'+e.id+'">В календарь</button>'+
+  (e.link?'<a class="meetingLink" href="'+esc(e.link)+'" target="_blank" rel="noopener">Анонс</a>':'')+'</div></div></article>'
  }
  function empty(){
-  return '<div class="noShows"><div><strong>'+(loading?'Загружаем программу…':failed?'Уточняем программу встреч':'Ждём следующую афишу')+'</strong><p>По субботам — классический киноклуб, по воскресеньям — другие направления.</p></div><a class="all" href="'+instagram+'" target="_blank" rel="noopener">Анонсы в Instagram ↗</a></div>'
+  return '<div class="noShows"><div><strong>'+(loading?'Загружаем афишу…':failed?'Афиша временно недоступна':'Ближайших встреч пока нет')+'</strong><p>По субботам собирается киноклуб, по воскресеньям — книжный, артхаус и другие направления.</p></div><a class="all" href="'+instagram+'" target="_blank" rel="noopener">Анонсы в Instagram</a></div>'
  }
  function grid(){
   const first=new Date(month+'-01T12:00:00Z')
   const n=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate()
   const active=new Set(upcoming().map(e=>e.date))
+  const label=first.toLocaleDateString('ru',{month:'long',year:'numeric',timeZone:'UTC'}).replace(/\s*г\.?$/i,'')
   let cells='<span></span>'.repeat((first.getUTCDay()+6)%7)
   for(let d=1;d<=n;d++){
    const key=month+'-'+String(d).padStart(2,'0')
-   cells+='<button aria-label="'+dateText(key)+'" data-day="'+key+'" '+(active.has(key)?'':'disabled')+' aria-pressed="'+(selected===key)+'">'+d+'</button>'
+   cells+='<button type="button" aria-label="'+dateText(key)+'" data-day="'+key+'" '+(active.has(key)?'':'disabled')+' aria-pressed="'+(selected===key)+'">'+d+'</button>'
   }
-  $('dates').innerHTML='<div class="row"><button data-month="-1" aria-label="Предыдущий месяц">‹</button><b>'+first.toLocaleDateString('ru',{month:'long',year:'numeric',timeZone:'UTC'})+'</b><button data-month="1" aria-label="Следующий месяц">›</button></div><div class="week">'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>'<span>'+x+'</span>').join('')+cells+'</div><button data-day="" class="all">Все ближайшие встречи</button>'
+  $('dates').innerHTML='<div class="row"><button type="button" data-month="-1" aria-label="Предыдущий месяц">‹</button><b>'+label+'</b><button type="button" data-month="1" aria-label="Следующий месяц">›</button></div><div class="week">'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>'<span>'+x+'</span>').join('')+cells+'</div>'+(selected?'<button type="button" data-day="" class="all resetDate">Показать все встречи</button>':'')
  }
  function render(){
   const events=upcoming(),now=Date.now()
@@ -97,7 +99,7 @@ const clubAgenda=(()=>{
   $('nextMeet').querySelector('h2').textContent=weekend.length?'На этих выходных':'Ближайшие встречи'
   $('nextTimer').hidden=!events.length
   $('nextList').innerHTML=events.length?(weekend.length?weekend:events.slice(0,2)).map(card).join(''):empty()
-  $('program').innerHTML=sorted.length?sorted.map(card).join(''):events.length?'<p>На эти даты встреч пока нет.</p>':empty()
+  $('program').innerHTML=sorted.length?sorted.map(card).join(''):events.length?'<p class="noDateMatch">На выбранные даты встреч пока нет. <button type="button" data-day="" class="all">Показать все</button></p>':empty()
   grid()
   const alerts=[]
   for(const e of all.filter(e=>plans.has(e.id))){
@@ -106,14 +108,14 @@ const clubAgenda=(()=>{
    }else{
     const work=films.find(f=>f.date===e.date&&f.club===e.club&&clean(f.title)===clean(e.title))
     const done=Object.hasOwn(responses,e.id)
-    if(!done)alerts.push('Были на встрече «'+esc(e.title)+'»? <button class="all" data-answer="'+e.id+'">Подтвердить и оценить →</button> <button data-skip="'+e.id+'">Не был(а)</button>')
+    if(!done)alerts.push('Были на встрече «'+esc(e.title)+'»? <button class="all" data-answer="'+e.id+'">Подтвердить и оценить</button> <button data-skip="'+e.id+'">Не был(а)</button>')
     else if(!work)alerts.push('«'+esc(e.title)+'» · Посещение подтверждено. После сверки журнала здесь можно будет добавить отметку в коллекцию. <button class="all" data-undo="'+e.id+'">Отменить</button>')
-    else if(!window.etvAccount?.attended(work.idx)||responses[e.id]&&!window.etvAccount?.marks(work.idx)?.score)alerts.push('«'+esc(e.title)+'» · <button class="all" data-transfer="'+e.id+'" data-index="'+work.idx+'">Перенести в коллекцию →</button>')
+    else if(!window.etvAccount?.attended(work.idx)||responses[e.id]&&!window.etvAccount?.marks(work.idx)?.score)alerts.push('«'+esc(e.title)+'» · <button class="all" data-transfer="'+e.id+'" data-index="'+work.idx+'">Перенести в коллекцию</button>')
 
    }
   }
   $('notices').innerHTML=alerts.length?'<small>Мои встречи</small>'+alerts.map(x=>'<p>'+x+'</p>').join(''):''
-  $('programReminder').innerHTML=alerts.length?'<a href="#agenda">Мои встречи · '+alerts.length+' →</a><p>'+alerts[0]+'</p>':''
+  $('programReminder').innerHTML=alerts.length?'<a href="#agenda">Мои встречи · '+alerts.length+'</a><p>'+alerts[0]+'</p>':''
   renderClubDates();countdown()
  }
  async function loadAgendaJson(read){
@@ -185,10 +187,12 @@ const clubAgenda=(()=>{
  }
  function countdown(){
   const item=upcoming()[0]
-  if(!item)return
+  if(!item){$('nextTimer').hidden=true;return}
   const mins=Math.ceil((item.start-Date.now())/60000)
+  if(mins>7*1440){$('nextTimer').hidden=true;return}
+  $('nextTimer').hidden=false
   const parts=[Math.floor(mins/1440)+' дн.',Math.floor(mins%1440/60)+' ч',mins%60+' мин'].filter(x=>x[0]!=='0')
-  $('nextTimer').textContent=mins<=0?'Встреча уже идёт':'До начала · '+parts.join(' ')
+  $('nextTimer').textContent=mins<=0?'Встреча уже идёт':'До начала — '+parts.join(' ')
  }
  function init(){
   render();refresh()
