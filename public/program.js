@@ -43,25 +43,6 @@ const clubAgenda=(()=>{
  let all=[],loading=true,failed=false,month='',selected='',busy=false,lastChecked=0
  let responses={},counts={},plans=new Set(),member=false
  const upcoming=()=>all.filter(e=>e.end>Date.now())
- const calendarDate=t=>new Date(t).toISOString().replace(/[:-]|\.\d{3}/g,'')
- function calendar(e){
-  const quote=s=>s.replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/[,;]/g,'\\$&')
-  const list=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//eTV//Karaganda//RU','BEGIN:VEVENT','UID:'+e.id+'@kinoclub-etv.web.app','DTSTAMP:'+calendarDate(Date.now()),'DTSTART:'+calendarDate(e.start),'DTEND:'+calendarDate(e.end),'SUMMARY:'+quote(e.title+' · '+e.club),'LOCATION:'+quote('Караганда, ул. Ермекова, 28'),'DESCRIPTION:'+quote('Бывший колледж Кунаева. От входа налево по коридору. '+e.description),'BEGIN:VALARM','TRIGGER:-PT1H','ACTION:DISPLAY','DESCRIPTION:Киноклуб eTV','END:VALARM','END:VEVENT','END:VCALENDAR','']
-  const a=document.createElement('a')
-  // RFC 5545 folds lines by octets, including multibyte Russian text.
-  const encoder=new TextEncoder()
-  const lines=list.map(line=>{
-   let size=0,out=''
-   for(const char of line){
-    const bytes=encoder.encode(char).length
-    if(size+bytes>75){out+='\r\n ';size=1}
-    size+=bytes;out+=char
-   }
-   return out
-  })
-  a.href=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/calendar;charset=utf-8'}))
-  a.download='eTV-'+e.date+'.ics';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
- }
  function control(e){
   const yes=plans.has(e.id),n=counts[e.id]
   return '<button type="button" class="rsvp" data-going="'+e.id+'" aria-pressed="'+yes+'">'+(yes?'✓ Я приду':'Я приду')+(n>0?' <span aria-label="Планируют прийти">· '+n+'</span>':'')+'</button>'
@@ -71,7 +52,7 @@ const clubAgenda=(()=>{
   const weekday=new Date(e.date+'T12:00:00Z').toLocaleDateString('ru',{weekday:'long',timeZone:'UTC'})
   const shortDate=new Date(e.date+'T12:00:00Z').toLocaleDateString('ru',{day:'numeric',month:'long',timeZone:'UTC'})
   return '<article class="meeting" style="--accent:'+tone+'"><div class="programPoster">'+(e.poster?'<img src="'+esc(e.poster)+'" alt="" loading="lazy">':clubEmblem(e.index))+'</div><div class="programText"><div class="meetingMeta"><time datetime="'+e.date+'T'+e.time+':00+05:00">'+shortDate+', '+weekday+' · '+e.time+'</time><a class="meetingClub" href="#club-'+e.index+'">'+esc(e.club)+'</a></div><h3>'+esc(e.title)+'</h3>'+
-  '<p>'+[e.year,e.estimated?'':duration(e.min),e.description].filter(Boolean).map(esc).join(' · ')+'</p><div class="actions">'+control(e)+'<button type="button" class="addCal" data-cal="'+e.id+'">В календарь</button>'+
+  '<p>'+[e.year,e.estimated?'':duration(e.min),e.description].filter(Boolean).map(esc).join(' · ')+'</p><div class="actions">'+control(e)+
   (e.link?'<a class="meetingLink" href="'+esc(e.link)+'" target="_blank" rel="noopener">Анонс</a>':'')+'</div></div></article>'
  }
  function empty(){
@@ -96,11 +77,7 @@ const clubAgenda=(()=>{
   const fri=new Date(today()+'T12:00Z').getUTCDay()
   const sun=day(stamp(today())+((7-fri)%7)*86400000)
   const weekend=events.filter(e=>e.date<=sun&&e.start>=stamp(sun)-86400000)
-  $('nextMeet').querySelector('h2').textContent=weekend.length?'На этих выходных':'Ближайшие встречи'
-  $('nextTimer').hidden=!events.length
-  const nearest=weekend.length?weekend:events.slice(0,2)
-  $('nextList').innerHTML=nearest.length?nearest.map(card).join(''):empty()
-  if(!loading&&typeof showMeetings==='function')showMeetings(nearest.slice(0,3))
+  if(!loading&&typeof showMeetings==='function')showMeetings((weekend.length?weekend:events.slice(0,2)).slice(0,4))
   $('program').innerHTML=sorted.length?sorted.map(card).join(''):events.length?'<p class="noDateMatch">На выбранные даты встреч пока нет. <button type="button" data-day="" class="all">Показать все</button></p>':empty()
   grid()
   const alerts=[]
@@ -118,7 +95,7 @@ const clubAgenda=(()=>{
   }
   $('notices').innerHTML=alerts.length?'<small>Мои встречи</small>'+alerts.map(x=>'<p>'+x+'</p>').join(''):''
   $('programReminder').innerHTML=alerts.length?'<a href="#agenda">Мои встречи · '+alerts.length+'</a><p>'+alerts[0]+'</p>':''
-  renderClubDates();countdown()
+  renderClubDates()
  }
  async function loadAgendaJson(read){
   const host=typeof location!=='undefined'?location.hostname:''
@@ -187,22 +164,13 @@ const clubAgenda=(()=>{
    if(!failed){failed=true;loading=false;render()}
   }finally{busy=false}
  }
- function countdown(){
-  const item=upcoming()[0]
-  if(!item){$('nextTimer').hidden=true;return}
-  const mins=Math.ceil((item.start-Date.now())/60000)
-  if(mins>7*1440){$('nextTimer').hidden=true;return}
-  $('nextTimer').hidden=false
-  const parts=[Math.floor(mins/1440)+' дн.',Math.floor(mins%1440/60)+' ч',mins%60+' мин'].filter(x=>x[0]!=='0')
-  $('nextTimer').textContent=mins<=0?'Встреча уже идёт':'До начала — '+parts.join(' ')
- }
  function init(){
   render();refresh()
   let clock=''
   setInterval(()=>{
    if(document.hidden)return
    const next=all.map(e=>+(e.start<=Date.now())+(e.end<=Date.now())).join('')+today()
-   if(clock!==next){clock=next;render()}else countdown()
+   if(clock!==next){clock=next;render()}
   },30000)
   setInterval(()=>{if(!document.hidden)refresh()},120000)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();if(Date.now()-lastChecked>30000)refresh()}})
@@ -228,7 +196,7 @@ const clubAgenda=(()=>{
    finally{answer.disabled=false}
    return
   }
-  const b=ev.target.closest('[data-month],[data-day],[data-going],[data-cal]')
+  const b=ev.target.closest('[data-month],[data-day],[data-going]')
   if(!b)return
   const d=b.dataset
   if(d.month){
@@ -236,9 +204,8 @@ const clubAgenda=(()=>{
    month=m.toISOString().slice(0,7);selected=month;render();return
   }
   if('day' in d){selected=d.day;if(!selected)month=(upcoming()[0]?.date||today()).slice(0,7);render();return}
-  const e=all.find(x=>x.id===(d.going||d.cal))
+  const e=all.find(x=>x.id===d.going)
   if(!e)return
-  if(d.cal){calendar(e);return}
   if(!member){
    if(!window.etvAccount?.openForProgram){navigate('profile');return}
    window.etvAccount.openForProgram();return
@@ -248,6 +215,6 @@ const clubAgenda=(()=>{
   catch{b.closest('.actions').querySelector('.planError')?.remove();b.insertAdjacentHTML('afterend','<span class="planError" role="alert">Не удалось сохранить. Попробуйте снова.</span>')}
   finally{b.disabled=false}
  })
- return {sheet,init,render,refresh,upcoming,card,connected:()=>!failed&&!loading,events:()=>all,today,
+ return {sheet,init,render,refresh,upcoming,card,control,connected:()=>!failed&&!loading,events:()=>all,today,
   update(session,ids,numbers,feedback={}){responses=feedback;member=session;plans=new Set(ids);counts=numbers;render()}}
 })()
