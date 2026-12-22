@@ -44,4 +44,44 @@ assert.match($('notices').innerHTML,/Сегодня/)
 feed([headers,change(10,'Отмена')])
 await app.refresh()
 assert.equal(app.upcoming().length,0)
+
+// VK agenda.json fallback when Google Sheet tab is unavailable
+const vkRow=['30.01.2027','13:00','Философский клуб','Общество сториселлинга','','','Бён-Чхоль Хан','posters/vk-3143.jpg','https://vk.ru/wall-49739201_3143','','Готово','vk-2027-01-30-7']
+state.fetch=async url=>{
+ if(url.endsWith('agenda.json'))return {ok:true,text:async()=>JSON.stringify({checked:'2026-12-21T18:00:00Z',rows:[vkRow]})}
+ return {ok:true,text:async()=>csv([['Дата','Название фильма/книги']])}
+}
+await app.refresh()
+assert.equal(app.connected(),true)
+assert.equal(app.upcoming().length,1)
+assert.equal(app.upcoming()[0].poster,'posters/vk-3143.jpg')
+assert.equal(app.upcoming()[0].link,'https://vk.ru/wall-49739201_3143')
+
+// Google Sheet cancellation overrides matching VK slot
+state.fetch=async url=>{
+ if(url.endsWith('agenda.json'))return {ok:true,text:async()=>JSON.stringify({checked:'2026-12-21T18:00:00Z',rows:[vkRow]})}
+ const cancelRow=['30.01.2027','13:00','Философский клуб','Общество сториселлинга','','','','','','','Отмена','cancel1']
+ return {ok:true,text:async()=>csv(url.endsWith('L1')?[headers]:[headers,cancelRow])}
+}
+await app.refresh()
+assert.equal(app.upcoming().length,0)
+
+// Parser checks for nested guillemets, paired posts, and journal merge deduplication
+const {extractGuillemets,parseWall,mergeVkIntoJournal}=await import('./vk-sync.mjs')
+const nested=extractGuillemets('«Подростковый секс и смерть в лагере «Миазма»» (2026)')
+assert.equal(nested.title,'Подростковый секс и смерть в лагере «Миазма»')
+assert.equal(nested.year,'2026')
+const parsed=parseWall([
+ {id:3136,owner_id:-49739201,date:Date.parse('2026-12-11T08:05:00Z')/1000,text:'Киноклуб eTV\nСуббота\n12 декабря, 16:00\n«Фильм А» (2026)\nреж. Реж А\n\n- - - - -\n\nАрт-хаус клуб\nВоскресенье\n13 декабря, 16.00\n«Обет» (1962)\nреж. Анселму Дуарти'},
+ {id:3138,owner_id:-49739201,date:Date.parse('2026-12-13T04:24:00Z')/1000,text:'Арт-хаус клуб\nВоскресенье\n13 декабря, 16.00\n«Обет» (1962)\nреж. Анселму Дуарти\nБразилия\n\nСюжет:\nОписание фильма.\n\nПоказ 13 ноября в воскресенье.'}
+])
+assert.equal(parsed.length,2)
+assert.equal(parsed[1].date,'2026-12-13')
+assert.equal(parsed[1].postId,3138)
+const merged=mergeVkIntoJournal({rows:[['2026-12-19','Философский клуб','Душа и тело','Анри Бергсон','1912']],extras:{}},[
+ {row:['2026-12-19','Философский клуб','Душа и тело','Анри Бергсон','1912'],extras:{}},
+ {row:['2026-12-19','Киноклуб','Тупик','Роман Полански','1966'],extras:{poster:'posters/vk-3141.jpg'}}
+],'2026-12-21')
+assert.equal(merged.added,1)
+assert.equal(merged.rows.length,2)
 console.log('Programme tests passed')

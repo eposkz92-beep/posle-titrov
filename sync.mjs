@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import {findCover} from './openlibrary.mjs';
+import {mergeVkIntoJournal} from './vk-sync.mjs';
 const source='https://docs.google.com/spreadsheets/d/'+process.env.SHEET_ID+'/export?format=csv&gid=0&range=A:F';
 const clubs=['Киноклуб','Книжный клуб','Артхаус-клуб','Аниме-клуб','Хоррор-клуб','ТВ-клуб','Мульт-клуб','Философский клуб','Ностальжи-клуб'];
 function csv(text){
@@ -66,14 +67,30 @@ async function refresh(env,previous){
  const res=await fetch(source,{redirect:'follow',signal:AbortSignal.timeout(22000),headers:{'Cache-Control':'no-cache'}});
  if(!res.ok)throw Error('source');
  const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Almaty'}).format(new Date());
- const {rows,notes,skipped}=parse(await res.text(),day);
+ let {rows,notes,skipped}=parse(await res.text(),day);
+ let vkExtras={};
+ if(fs.existsSync('vk-journal.json')){
+  try{
+   const vk=JSON.parse(fs.readFileSync('vk-journal.json','utf8'));
+   const merged=mergeVkIntoJournal({rows,extras:{}},vk.entries,day);
+   rows=merged.rows;vkExtras=merged.extras;
+  }catch{}
+ }
  if(previous&&rows.length<previous.rows.length-4)throw Error('unexpected deletion');
  let extras={},budget=10;
  for(let r of rows){
-  if(r[0]<='2026-12-06')continue;
+  if(r[0]<='2026-12-06'&&!vkExtras[JSON.stringify(r)])continue;
   const k=JSON.stringify(r);
-  if(previous?.extras[k])extras[k]=previous.extras[k];
-  else if(budget-->0)try{extras[k]=await extra(r,env.TMDB_API_KEY)}catch{}
+  const fallback=vkExtras[k]||{};
+  if(previous?.extras[k]&&Object.keys(previous.extras[k]).length&&(previous.extras[k].tm||!env.TMDB_API_KEY||/Книжный|Философский/.test(r[1]))){
+   extras[k]={...fallback,...previous.extras[k]};
+  }else if(budget-->0){
+   let enriched={};
+   try{enriched=await extra(r,env.TMDB_API_KEY)}catch{}
+   extras[k]={...fallback,...enriched};
+  }else if(Object.keys(fallback).length){
+   extras[k]=fallback;
+  }
  }
  const result={checked:new Date().toISOString(),through:day,rows,notes,extras,skipped};
  return result

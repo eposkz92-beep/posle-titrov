@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: '0 15 * * 5'
+    - cron: '0 9,15 * * *'
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,8 +21,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Сверка афиши и пропусков из VK
+        if: github.event_name != 'push' && secrets.VK_SERVICE_TOKEN != ''
+        env:
+          VK_SERVICE_TOKEN: ${{ secrets.VK_SERVICE_TOKEN }}
+        run: node vk-sync.mjs
       - name: Сверка журнала
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' && secrets.SHEET_ID != ''
         env:
           SHEET_ID: ${{ secrets.SHEET_ID }}
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
@@ -32,20 +37,26 @@ jobs:
           node --check public/app.js
           node --check public/journal.js
           node --check public/book-covers.js
+          node --check vk-sync.mjs
+          node --check sync.mjs
           node --check studio.js
           node --check poster-render.js
           node --check instagram-render.js
           node program-test.mjs
           node --test worker/test.mjs
           node -e "const j=require('./public/journal.json'); if(j.rows.length!==require('./public/status.json').count || j.rows.length<1100) throw Error('Invalid journal'); console.log(j.rows.length)"
-      - name: Сохранение журнала
+      - name: Сохранение журнала и афиши
         if: github.event_name != 'push'
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add public/journal.json public/status.json
+          if [ -f public/agenda.json ]; then git add public/agenda.json; fi
+          if [ -f vk-journal.json ]; then git add vk-journal.json; fi
+          if compgen -G "public/posters/vk-*.jpg" >/dev/null; then git add public/posters/vk-*.jpg; fi
+          if compgen -G "public/posters/books/vk-*.jpg" >/dev/null; then git add public/posters/books/vk-*.jpg; fi
           if ! git diff --staged --quiet; then
-            git commit -m "Сверка журнала eTV"
+            git commit -m "Сверка журнала и афиши eTV"
             git push
           fi
       - name: Подготовка версии сайта

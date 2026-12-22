@@ -6,7 +6,7 @@ const clubAgenda=(()=>{
  const today=()=>day(Date.now())
  const safeURL=(value,poster=false)=>{
   if(!value)return ''
-  if(poster&&/^(?:posters|gallery)\/[\w.-]+\.webp$/.test(value))return value
+  if(poster&&/^(?:posters(?:\/books)?|gallery)\/[\w.-]+\.(?:webp|jpe?g)$/.test(value))return value
   try{
    const url=new URL(value)
    if(url.protocol==='https:'&&!url.username&&!url.password&&(poster?/^image\.tmdb\.org$/:/^(?:www\.)?(instagram\.com|vk\.(ru|com)|youtu\.be|youtube\.com)$/).test(url.hostname))return url.href
@@ -116,22 +116,63 @@ const clubAgenda=(()=>{
   $('programReminder').innerHTML=alerts.length?'<a href="#agenda">Мои встречи · '+alerts.length+' →</a><p>'+alerts[0]+'</p>':''
   renderClubDates();countdown()
  }
+ async function loadAgendaJson(read){
+  const host=typeof location!=='undefined'?location.hostname:''
+  const bases=host&&!host.endsWith('.github.io')&&!/^(localhost|127\.0\.0\.1)$/.test(host)?['https://eposkz92-beep.github.io/posle-titrov/','./']:['./']
+  let best=null
+  await Promise.all(bases.map(async b=>{
+   try{
+    const r=await read(b+'agenda.json')
+    if(!r.ok)return
+    const data=JSON.parse(await r.text())
+    if(!Array.isArray(data?.rows))return
+    if(!best||(data.checked||'')>(best.checked||''))best=data
+   }catch{}
+  }))
+  return best?.rows||null
+ }
  async function refresh(){
   if(busy)return
   busy=true
   try{
    const url=sheet+'/gviz/tq?tqx=out:csv&gid=261213&headers=1&range=A1:L500'
    const read=src=>fetch(src,{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(10000)})
-   // A missing gid may return the first tab. Validate its header before reading any rows.
-   if(!lastChecked)csv(await (await read(url.replace('L500','L1'))).text())
-   const response=await read(url)
-   if(!response.ok)throw Error('sheet')
-   const rows=csv(await response.text())
+   let sheetRows=null,sheetOk=false
+   const [sheetResult,vkRows]=await Promise.all([
+    (async()=>{
+     try{
+      // A missing gid may return the first tab. Validate its header before reading any rows.
+      if(!lastChecked)csv(await (await read(url.replace('L500','L1'))).text())
+      const response=await read(url)
+      if(!response.ok)throw Error('sheet')
+      return csv(await response.text())
+     }catch{return null}
+    })(),
+    loadAgendaJson(read)
+   ])
+   if(sheetResult!==null){sheetRows=sheetResult;sheetOk=true}
+   const vkOk=vkRows!==null
+   if(!sheetOk&&!vkOk)throw Error('agenda')
    lastChecked=Date.now()
-   const map=new Map()
-   for(const row of rows){
+   const map=new Map(),bySlot=new Map(),canceled=new Set()
+   const cutoff=Date.now()-45*86400000
+   for(const row of vkRows||[]){
     const e=normalize(row)
-    if(e&&e.end>Date.now()-45*86400000)map.set(e.id,e)
+    if(e&&e.end>cutoff){map.set(e.id,e);bySlot.set(e.date+'|'+e.index,e.id)}
+   }
+   for(const row of sheetRows||[]){
+    const date=iso(row[0]),idx=clubInfo.findIndex(c=>c[0]===row[2])
+    if(date&&idx>=0&&row[10]==='Отмена')canceled.add(date+'|'+idx)
+    const e=normalize(row)
+    if(e&&e.end>cutoff){
+     const prevId=bySlot.get(e.date+'|'+e.index)
+     if(prevId&&prevId!==e.id)map.delete(prevId)
+     map.set(e.id,e);bySlot.set(e.date+'|'+e.index,e.id)
+    }
+   }
+   for(const slot of canceled){
+    const prevId=bySlot.get(slot)
+    if(prevId&&prevId.startsWith('vk-'))map.delete(prevId)
    }
    const next=[...map.values()].sort((a,b)=>a.start-b.start)
    if(loading||failed||JSON.stringify(next)!==JSON.stringify(all)){
