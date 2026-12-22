@@ -148,7 +148,7 @@ async function feature(i,manual=false,force=false){
  slideIndex=i
  shownSlide=item
  hero.classList.toggle('bill',!!item.meeting)
- if(item.meeting){hero.style.setProperty('--tint',item.tint);hero.style.setProperty('--on',item.on)}
+ if(item.meeting){const root=document.documentElement.style;root.setProperty('--tint',item.tint);root.setProperty('--on',item.on)}
  const animate=allowMotion()
  scene.classList.toggle('still',!animate)
  $('feature').classList.toggle('still',!animate)
