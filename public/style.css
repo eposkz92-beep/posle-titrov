@@ -1,4 +1,3 @@
-@font-face{font-family:Man;font-display:swap;font-weight:400 900;src:url(text.ttf)}@font-face{font-family:Os;font-display:swap;src:url(title.ttf)}
 *{box-sizing:border-box}body,h1,h2,h3,p{margin:0} :root{
  --gold:#ffca62;--on-gold:#171411;--canvas:#0b0c0f;--surface:#17191e;--input:#0d0f14;
  --ink:#faf9f6;--muted:#c2c2cb;--subtle:#aeb1be;--line:#ffffff30;--focus:#ffda86;--focus-edge:#14151a

@@ -47,8 +47,9 @@ document.addEventListener('visibilitychange',cue)
 document.addEventListener('toggle',e=>{if(e.target.matches?.('dialog'))cue()},true)
 $('feature').addEventListener('focusin',cue)
 $('feature').addEventListener('focusout',()=>queueMicrotask(cue))
-function drawSlideButtons(){
- $('slides').replaceChildren(...highlights.map((item,j)=>{
+function slideButtons(){
+ const list=document.createElement('div')
+ list.append(...highlights.map((item,j)=>{
   const button=document.createElement('button')
   button.title=item.title
   button.setAttribute('aria-label',button.title)
@@ -56,13 +57,22 @@ function drawSlideButtons(){
   button.style.backgroundImage='url("'+(item.photo?item.img.replace('.webp','-cover.webp'):item.img)+'")'
   return button
  }))
+ selectButton(list,0)
+ return list
+}
+function drawSlideButtons(){
+ const list=slideButtons()
+ // early.js may have drawn the same buttons already.
+ if(list.innerHTML!==early.buttons)$('slides').replaceChildren(...list.childNodes)
+ early.buttons=''
 }
 // Upcoming meetings open the carousel, one slide each, on the main colour of the club's own poster.
 let meetingCount=0,meetingKey='',meetingsNext=false,slideChosen=false
 const meetingSlides=new Map()
 async function loadImage(src){
- const image=new Image()
- image.src=src
+ const shown=$('feature').querySelector('.sheet img')
+ const image=shown?.getAttribute('src')===src?shown:new Image()
+ if(image!==shown)image.src=src
  await image.decode()
  return image
 }
@@ -140,9 +150,7 @@ function saveFirstSlide(){
  const item=highlights[0]
  try{
   if(!item.meeting){localStorage.removeItem('etv:firstSlide');return}
-  const buttons=$('slides').cloneNode(true)
-  selectButton(buttons,0)
-  localStorage.setItem('etv:firstSlide',JSON.stringify({until:item.until,tint:item.tint,on:item.on,html:slideHTML(item,true),buttons:buttons.innerHTML}))
+  localStorage.setItem('etv:firstSlide',JSON.stringify({until:item.until,tint:item.tint,on:item.on,html:slideHTML(item,true),buttons:slideButtons().innerHTML}))
  }catch{}
 }
 function slideHTML(item,plain=false){
