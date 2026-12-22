@@ -98,7 +98,9 @@ const clubAgenda=(()=>{
   const weekend=events.filter(e=>e.date<=sun&&e.start>=stamp(sun)-86400000)
   $('nextMeet').querySelector('h2').textContent=weekend.length?'На этих выходных':'Ближайшие встречи'
   $('nextTimer').hidden=!events.length
-  $('nextList').innerHTML=events.length?(weekend.length?weekend:events.slice(0,2)).map(card).join(''):empty()
+  const nearest=weekend.length?weekend:events.slice(0,2)
+  $('nextList').innerHTML=nearest.length?nearest.map(card).join(''):empty()
+  if(!loading&&typeof showMeetings==='function')showMeetings(nearest.slice(0,3))
   $('program').innerHTML=sorted.length?sorted.map(card).join(''):events.length?'<p class="noDateMatch">На выбранные даты встреч пока нет. <button type="button" data-day="" class="all">Показать все</button></p>':empty()
   grid()
   const alerts=[]

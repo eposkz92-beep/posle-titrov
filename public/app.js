@@ -27,7 +27,7 @@ document.addEventListener('pointerdown',()=>{keyboardAction=false},true)
 document.addEventListener('click',e=>{keyboardAction=e.detail===0},true)
 function allowMotion(){return !keyboardAction&&!motionPreference.matches}
 const hero=document.querySelector('.hero'),autoSlide=$('autoSlide')
-let paused=motionPreference.matches,inView=false,clockId,slideIndex=0
+let paused=motionPreference.matches,inView=false,clockId,slideIndex=0,shownSlide=null
 function cue(){
  clearTimeout(clockId)
  autoSlide.title=paused?'Запустить слайд-шоу':'Приостановить слайд-шоу'
@@ -47,36 +47,103 @@ document.addEventListener('visibilitychange',cue)
 document.addEventListener('toggle',e=>{if(e.target.matches?.('dialog'))cue()},true)
 $('feature').addEventListener('focusin',cue)
 $('feature').addEventListener('focusout',()=>queueMicrotask(cue))
-for(const [j,item] of highlights.entries()){
- const button=document.createElement('button')
- button.title=item.title
- button.setAttribute('aria-label',button.title)
- button.dataset.site='feature';button.dataset.num=j
- button.style.backgroundImage='url("'+(item.photo?item.img.replace('.webp','-cover.webp'):item.img)+'")'
- $('slides').append(button)
+function drawSlideButtons(){
+ $('slides').replaceChildren(...highlights.map((item,j)=>{
+  const button=document.createElement('button')
+  button.title=item.title
+  button.setAttribute('aria-label',button.title)
+  button.dataset.site='feature';button.dataset.num=j
+  button.style.backgroundImage='url("'+(item.photo?item.img.replace('.webp','-cover.webp'):item.img)+'")'
+  return button
+ }))
 }
-async function feature(i,manual=false){
- if(manual)paused=true
+drawSlideButtons()
+// Upcoming meetings open the carousel, one slide each, on the main colour of the club's own poster.
+let meetingCount=0,meetingKey='',meetingsShown=false,slideChosen=false
+async function loadImage(src){
+ const image=new Image()
+ image.src=src
+ await image.decode()
+ return image
+}
+function posterColor(image){
+ const canvas=document.createElement('canvas'),w=canvas.width=54,h=canvas.height=66
+ const context=canvas.getContext('2d')
+ context.drawImage(image,0,0,w,h)
+ const data=context.getImageData(0,0,w,h).data,bins=new Map()
+ for(let i=0;i<data.length;i+=4){
+  const rgb=[data[i],data[i+1],data[i+2]],max=Math.max(...rgb)
+  if(max<70)continue
+  const code=rgb.map(x=>x>>5).join(),bin=bins.get(code)||{n:0,saturation:0,sum:[0,0,0]}
+  bin.n++;bin.saturation+=(max-Math.min(...rgb))/max
+  rgb.forEach((x,k)=>{bin.sum[k]+=x})
+  bins.set(code,bin)
+ }
+ const weight=b=>b.saturation*b.saturation/b.n
+ const best=[...bins.values()].sort((a,b)=>weight(b)-weight(a))[0]
+ // Black and white posters have no colour of their own.
+ return best&&best.saturation/best.n>.25?best.sum.map(x=>Math.round(x/best.n)):null
+}
+async function meetingSlide(e){
+ const [,tone]=clubInfo[e.index],badge='club-badge-'+e.index+'.png'
+ let img=e.poster||badge,rgb=null
+ try{
+  const image=await loadImage(img)
+  // Remote posters cannot be read from a canvas, so they keep the club colour.
+  if(e.poster&&new URL(img,location.href).origin===location.origin)rgb=posterColor(image)
+ }catch{img=badge}
+ rgb||=[1,3,5].map(i=>parseInt(tone.slice(i,i+2),16))
+ const light=rgb.map(x=>(x/=255)<=.03928?x/12.92:((x+.055)/1.055)**2.4).reduce((sum,x,i)=>sum+x*[.2126,.7152,.0722][i],0)
+ const day=new Date(e.date+'T12:00:00Z').toLocaleDateString('ru',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})
+ const author=e.description.includes(' · ')?e.description.split(' · ')[0]:''
+ return {meeting:true,title:e.title,tag:day[0].toUpperCase()+day.slice(1)+', '+e.time,img,
+  tint:'rgb('+rgb+')',on:light>.18?'#0b0805':'#fff',text:[author,e.club].filter(Boolean).join('. '),
+  actions:'<a href="#agenda" class="btn">Вся афиша</a><a class="btn secondary" href="#contacts">Как добраться</a>'}
+}
+async function showMeetings(list){
+ const key=JSON.stringify(list.map(e=>[e.id,e.date,e.time,e.title,e.poster,e.description]))
+ if(key===meetingKey)return
+ meetingKey=key
+ const next=await Promise.all(list.map(meetingSlide))
+ if(key!==meetingKey)return
+ const current=highlights[slideIndex]
+ highlights.splice(0,meetingCount,...next)
+ meetingCount=next.length
+ hero.classList.toggle('hasMeetings',!!meetingCount)
+ drawSlideButtons()
+ const same=highlights.indexOf(current)
+ const opening=!meetingsShown&&meetingCount&&!slideChosen&&!$('feature').contains(document.activeElement)
+ if(meetingCount)meetingsShown=true
+ if(same<0||opening)feature(0,false,true)
+ else{slideIndex=same;selectButton($('slides'),same);cue()}
+}
+async function feature(i,manual=false,force=false){
+ if(manual)paused=slideChosen=true
  clearTimeout(clockId)
  const request=++sceneRequest,item=highlights[i],f=item.film,scene=$('scene')
- const next=new Image()
- next.fetchPriority='high'
- next.alt=''
+ const next=item.meeting?document.createElement('div'):new Image()
+ if(item.meeting){next.className='tint';next.style.background=item.tint}
+ else{next.fetchPriority='high';next.alt=''}
  if(item.photo){
   next.className='clubphoto'
   next.sizes='100vw'
   next.srcset=item.img.replace('.webp','-cover.webp')+' 660w, '+item.img+' 1440w'
  }
- next.src=item.img
+ if(!item.meeting)next.src=item.img
  selectButton($('slides'),i)
  if(scene.firstElementChild){
-  if(scene.firstElementChild.dataset.slide===String(i)){cue();return}
-  try{await next.decode()}catch{next.removeAttribute('srcset');next.src='gallery/n2-0.webp'}
+  if(shownSlide===item){cue();return}
+  if(!item.meeting)try{await next.decode()}catch{next.removeAttribute('srcset');next.src='gallery/n2-0.webp'}
   if(request!==sceneRequest)return
-  if(!manual&&(paused||$('feature').contains(document.activeElement))){selectButton($('slides'),slideIndex);cue();return}
+  if(!manual&&!force&&(paused||$('feature').contains(document.activeElement))){selectButton($('slides'),slideIndex);cue();return}
  }
+ // The meetings may have changed while the picture was loading.
+ i=highlights.indexOf(item)
+ if(i<0)return
  slideIndex=i
- next.dataset.slide=i
+ shownSlide=item
+ hero.classList.toggle('bill',!!item.meeting)
+ if(item.meeting){hero.style.setProperty('--tint',item.tint);hero.style.setProperty('--on',item.on)}
  const animate=allowMotion()
  scene.classList.toggle('still',!animate)
  $('feature').classList.toggle('still',!animate)
@@ -86,7 +153,7 @@ async function feature(i,manual=false){
  if(old&&animate){old.alt='';scene.append(old);const fade=old.animate([{opacity:1},{opacity:0}],{duration:650,fill:'both'});fade.onfinish=()=>old.remove()}
  const info=f?'<div class="info">'+[f.year,duration(f.min),...f.genres.slice(0,2)].filter(Boolean).map(x=>'<span>'+esc(x)+'</span>').join('')+'</div>':''
  const actions=item.actions||'<button class="btn" data-site="details" data-num="'+f.idx+'">О фильме</button><a class="btn secondary" href="#films">Все фильмы</a>'
- $('feature').innerHTML='<div class="enter"><div class="tag">'+esc(item.tag)+'</div><h1 class="'+(item.title.length>16?'long':'')+'">'+esc(item.title)+'</h1>'+info+'<p>'+esc(item.text)+'</p><div class="actions">'+actions+'</div></div>'
+ $('feature').innerHTML='<div class="enter"><div class="tag">'+esc(item.tag)+'</div><h1 class="'+(item.title.length>(item.meeting?26:16)?'long':'')+'">'+esc(item.title)+'</h1>'+info+'<p>'+esc(item.text)+'</p><div class="actions">'+actions+'</div></div>'+(item.meeting?'<div class="sheet"><img src="'+esc(item.img)+'" alt=""></div>':'')
  cue()
 }
 function selectButton(group,index){
