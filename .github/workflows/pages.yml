@@ -22,16 +22,22 @@ jobs:
         with:
           node-version: 22
       - name: Сверка афиши и пропусков из VK
-        if: github.event_name != 'push' && secrets.VK_SERVICE_TOKEN != ''
+        if: github.event_name != 'push'
         env:
           VK_SERVICE_TOKEN: ${{ secrets.VK_SERVICE_TOKEN }}
-        run: node vk-sync.mjs
+        run: |
+          if [ -n "$VK_SERVICE_TOKEN" ]; then
+            node vk-sync.mjs
+          fi
       - name: Сверка журнала
-        if: github.event_name != 'push' && secrets.SHEET_ID != ''
+        if: github.event_name != 'push'
         env:
           SHEET_ID: ${{ secrets.SHEET_ID }}
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
-        run: node sync.mjs
+        run: |
+          if [ -n "$SHEET_ID" ]; then
+            node sync.mjs
+          fi
       - name: Проверка каталога
         run: |
           node --check public/app.js
