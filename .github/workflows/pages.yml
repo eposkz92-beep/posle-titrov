@@ -60,6 +60,7 @@ jobs:
           if [ -f public/agenda.json ]; then git add public/agenda.json; fi
           if [ -f vk-journal.json ]; then git add vk-journal.json; fi
           if compgen -G "public/posters/vk-*.jpg" >/dev/null; then git add public/posters/vk-*.jpg; fi
+          if compgen -G "public/posters/tm-*.jpg" >/dev/null; then git add public/posters/tm-*.jpg; fi
           if compgen -G "public/posters/books/vk-*.jpg" >/dev/null; then git add public/posters/books/vk-*.jpg; fi
           if ! git diff --staged --quiet; then
             git commit -m "Сверка журнала и афиши eTV"

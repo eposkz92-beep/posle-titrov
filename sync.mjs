@@ -50,6 +50,84 @@ function parse(text,day){
  return {notes:[...notes].sort(([a],[b])=>a.localeCompare(b)).map(([date,{lines,titles}])=>({date,lines:[...lines],titles})),rows:rows.sort((a,b)=>a[0].localeCompare(b[0])),skipped}
 }
 const norm=x=>x.toLowerCase().replaceAll('ё','е').replace(/[^\p{L}\p{N}]/gu,'');
+const wdHeaders={'User-Agent':'Karaganda-eTV/1.0 (https://kinoclub-etv.web.app/#contacts)'};
+const regionRu=new Intl.DisplayNames(['ru'],{type:'region'});
+const countryOverrides={US:'США',GB:'Великобритания',KR:'Корея Южная',KP:'КНДР',SU:'СССР',CZ:'Чехия',TW:'Тайвань',HK:'Гонконг',IR:'Иран',TR:'Турция',AE:'ОАЭ',ZA:'ЮАР'};
+const enCountryCode={'United States':'US','United States of America':'US','United Kingdom':'GB','Romania':'RO','Norway':'NO','France':'FR','Finland':'FI','Denmark':'DK','Sweden':'SE','Brazil':'BR','Germany':'DE','Italy':'IT','Spain':'ES','Japan':'JP','South Korea':'KR','Canada':'CA','Poland':'PL','Russia':'RU','Soviet Union':'SU','Australia':'AU','New Zealand':'NZ','Iran':'IR','Mexico':'MX','Argentina':'AR','Belgium':'BE','Netherlands':'NL','Austria':'AT','Switzerland':'CH','Ireland':'IE','Czech Republic':'CZ','India':'IN','China':'CN','Hong Kong':'HK','Taiwan':'TW','Turkey':'TR','Greece':'GR','Hungary':'HU','Portugal':'PT','Israel':'IL','Kazakhstan':'KZ'};
+function ruCountry(code,name){
+ const iso=code&&/^[A-Z]{2}$/.test(code)?code:enCountryCode[name];
+ if(iso&&countryOverrides[iso])return countryOverrides[iso];
+ if(iso)try{return regionRu.of(iso)||name}catch{}
+ return name||''
+}
+function clip(text,max=520){
+ const s=String(text||'').replace(/\s+/g,' ').trim();
+ if(s.length<=max)return s;
+ const cut=s.slice(0,max-1);
+ const sent=cut.match(/^(.+[.!?])\s+[^.!?]*$/);
+ if(sent&&sent[1].length>=max*0.55)return sent[1];
+ return cut.replace(/\s+\S*$/,'').replace(/[,:;—–-]+$/,'')+'…'
+}
+async function mirrorTmdbPoster(posterUrlOrPath,tmdbId){
+ if(!tmdbId)return '';
+ const file='public/posters/tm-'+tmdbId+'.jpg';
+ if(fs.existsSync(file))return 'posters/tm-'+tmdbId+'.jpg';
+ const url=/^https:\/\//.test(posterUrlOrPath)?posterUrlOrPath:/^\/[\w.-]+\.jpg$/.test(posterUrlOrPath)?'https://image.tmdb.org/t/p/w500'+posterUrlOrPath:'';
+ if(!url)return '';
+ try{
+  const res=await fetch(url,{signal:AbortSignal.timeout(15000)});
+  if(!res.ok)return '';
+  const buf=Buffer.from(await res.arrayBuffer());
+  if(buf.length<2000||buf.length>600000||buf[0]!==0xff||buf[1]!==0xd8||buf[2]!==0xff)return '';
+  fs.mkdirSync('public/posters',{recursive:true});
+  fs.writeFileSync(file,buf);
+  return 'posters/tm-'+tmdbId+'.jpg'
+ }catch{return ''}
+}
+const roundScore=v=>{const n=Number(v);return n>0&&n<=10?Math.round(n*10)/10:null};
+async function fetchRatings(tmdbId,typ,ext={}){
+ let imdbId=/^tt\d{5,12}$/.test(ext.imdb_id||'')?ext.imdb_id:null;
+ let kpId=null;
+ try{
+  const prop=typ==='tv'?'P4983':'P4947';
+  const where=imdbId?`{ ?item wdt:P345 "${imdbId}" } UNION { ?item wdt:${prop} "${tmdbId}" }`:`?item wdt:${prop} "${tmdbId}"`;
+  const q=`SELECT ?kp ?imdb WHERE { ${where} . OPTIONAL { ?item wdt:P2603 ?kp } OPTIONAL { ?item wdt:P345 ?imdb } } LIMIT 4`;
+  const r=await fetch('https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(q),{headers:wdHeaders,signal:AbortSignal.timeout(6000)});
+  if(r.ok){
+   const rows=(await r.json()).results?.bindings||[];
+   const kpRow=rows.find(x=>/^[1-9]\d{0,9}$/.test(x.kp?.value||''));
+   const imRow=rows.find(x=>/^tt\d{5,12}$/.test(x.imdb?.value||''));
+   if(kpRow)kpId=kpRow.kp.value;
+   if(!imdbId&&imRow)imdbId=imRow.imdb.value;
+  }
+ }catch{}
+ let kp=null,imdb=null;
+ if(kpId){
+  try{
+   const r=await fetch('https://rating.kinopoisk.ru/'+kpId+'.xml',{signal:AbortSignal.timeout(5000)});
+   if(r.ok){
+    const xml=await r.text();
+    kp=roundScore(xml.match(/<kp_rating\b[^>]*>([\d.]+)<\/kp_rating>/)?.[1]);
+    imdb=roundScore(xml.match(/<imdb_rating\b[^>]*>([\d.]+)<\/imdb_rating>/)?.[1]);
+   }
+  }catch{}
+ }
+ if(!imdb&&imdbId){
+  try{
+   const r=await fetch('https://v3-cinemeta.strem.io/meta/'+(typ==='tv'?'series':'movie')+'/'+imdbId+'.json',{signal:AbortSignal.timeout(5000)});
+   if(r.ok){
+    const meta=(await r.json()).meta;
+    if(meta?.imdb_id===imdbId)imdb=roundScore(meta.imdbRating);
+   }
+  }catch{}
+ }
+ const out={};
+ if(kpId)out.id=Number(kpId);
+ if(kp!=null)out.kp=kp;
+ if(imdb!=null)out.imdb=imdb;
+ if(imdbId)out.imdbId=imdbId;
+ return out
+}
 async function extra(r,secret){
  const [,club,title,,year]=r,typ=club==='ТВ-клуб'?'tv':'movie';
  if(/Книжный|Философский/.test(club)){const hit=await findCover(title,r[3]);return hit?{cover:hit.cover}:{}}
@@ -60,18 +138,21 @@ async function extra(r,secret){
  }
  const found=(await api('search/'+typ,{query:title})).results.filter(x=>[x.title,x.name,x.original_title,x.original_name].some(n=>n&&norm(n)===norm(title))&&(x.release_date||x.first_air_date||'').slice(0,4)===year.slice(0,4));
  if(found.length!==1)return {};
- let m=await api(typ+'/'+found[0].id,{append_to_response:'credits'});
- return {tm:m.id,tv:typ==='tv',summary:(m.overview||'').slice(0,390),actors:(m.credits?.cast||[]).slice(0,5).map(x=>x.name),min:m.runtime||null,genres:m.genres.map(x=>x.name),countries:(m.production_countries||[]).map(x=>x.name),poster:/^\/[\w.-]+\.jpg$/.test(m.poster_path)?'https://image.tmdb.org/t/p/w500'+m.poster_path:''}
+ let m=await api(typ+'/'+found[0].id,{append_to_response:'credits,external_ids'});
+ const poster=await mirrorTmdbPoster(m.poster_path,m.id);
+ const scores=await fetchRatings(m.id,typ,m.external_ids||{});
+ return {tm:m.id,tv:typ==='tv',summary:clip(m.overview||''),actors:(m.credits?.cast||[]).slice(0,5).map(x=>x.name),min:m.runtime||null,genres:m.genres.map(x=>x.name),countries:(m.production_countries||[]).map(x=>ruCountry(x.iso_3166_1,x.name)).filter(Boolean),...(poster?{poster}:{}),...scores}
 }
 async function refresh(env,previous){
  const res=await fetch(source,{redirect:'follow',signal:AbortSignal.timeout(22000),headers:{'Cache-Control':'no-cache'}});
  if(!res.ok)throw Error('source');
  const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Almaty'}).format(new Date());
  let {rows,notes,skipped}=parse(await res.text(),day);
- let vkExtras={};
+ let vkExtras={},vkBySlot={};
  if(fs.existsSync('vk-journal.json')){
   try{
    const vk=JSON.parse(fs.readFileSync('vk-journal.json','utf8'));
+   for(const e of vk.entries||[])if(e.row?.length===5&&e.extras)vkBySlot[e.row[0]+'|'+e.row[1]]=e.extras;
    const merged=mergeVkIntoJournal({rows,extras:{}},vk.entries,day);
    rows=merged.rows;vkExtras=merged.extras;
   }catch{}
@@ -79,11 +160,22 @@ async function refresh(env,previous){
  if(previous&&rows.length<previous.rows.length-4)throw Error('unexpected deletion');
  let extras={},budget=10;
  for(let r of rows){
-  if(r[0]<='2026-12-06'&&!vkExtras[JSON.stringify(r)])continue;
-  const k=JSON.stringify(r);
-  const fallback=vkExtras[k]||{};
-  if(previous?.extras[k]&&Object.keys(previous.extras[k]).length&&(previous.extras[k].tm||!env.TMDB_API_KEY||/Книжный|Философский/.test(r[1]))){
-   extras[k]={...fallback,...previous.extras[k]};
+  const k=JSON.stringify(r),slot=r[0]+'|'+r[1];
+  const fallback=vkExtras[k]||vkBySlot[slot]||{};
+  if(r[0]<='2026-12-06'&&!vkExtras[k])continue;
+  const prev=previous?.extras[k];
+  const needsRepair=prev&&( /^https:\/\/image\.tmdb\.org\//.test(prev.poster||'') || (prev.countries||[]).some(c=>enCountryCode[c]) || (prev.tm&&prev.kp==null&&prev.imdb==null) );
+  if(prev&&Object.keys(prev).length&&!needsRepair&&(prev.tm||!env.TMDB_API_KEY||/Книжный|Философский/.test(r[1]))){
+   extras[k]={...fallback,...prev};
+  }else if(needsRepair&&prev.tm){
+   const fixed={...fallback,...prev};
+   if(/^https:\/\/image\.tmdb\.org\//.test(fixed.poster||'')){
+    const local=await mirrorTmdbPoster(fixed.poster,fixed.tm);
+    if(local)fixed.poster=local;
+   }
+   if(fixed.countries?.length)fixed.countries=fixed.countries.map(c=>ruCountry('',c));
+   if(fixed.kp==null&&fixed.imdb==null)Object.assign(fixed,await fetchRatings(fixed.tm,fixed.tv?'tv':'movie',{imdb_id:fixed.imdbId}));
+   extras[k]=fixed;
   }else if(budget-->0){
    let enriched={};
    try{enriched=await extra(r,env.TMDB_API_KEY)}catch{}
