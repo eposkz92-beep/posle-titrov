@@ -45,6 +45,7 @@ jobs:
           node --check public/book-covers.js
           node --check vk-sync.mjs
           node --check sync.mjs
+          node --check sync-sheet.mjs
           node --check studio.js
           node --check poster-render.js
           node --check instagram-render.js

@@ -1,0 +1,39 @@
+name: Заполнение Google-таблицы из VK
+on:
+  schedule:
+    # Пятница, 18:00 по Караганде (UTC+5 = 13:00 UTC)
+    - cron: '0 13 * * 5'
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: etv-sheet-sync
+  cancel-in-progress: false
+jobs:
+  sync-sheet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Вход в Google Cloud
+        id: auth
+        if: vars.GCP_WIF_PROVIDER != ''
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/spreadsheets
+      - name: Дополнение Google-таблицы новыми показами из VK
+        if: vars.GCP_WIF_PROVIDER != ''
+        env:
+          SHEET_ID: ${{ secrets.SHEET_ID }}
+          VK_SERVICE_TOKEN: ${{ secrets.VK_SERVICE_TOKEN }}
+          GOOGLE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          if [ -n "$SHEET_ID" ] && [ -n "$VK_SERVICE_TOKEN" ] && [ -n "$GOOGLE_ACCESS_TOKEN" ]; then
+            node sync-sheet.mjs
+          fi

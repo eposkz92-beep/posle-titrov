@@ -84,4 +84,18 @@ const merged=mergeVkIntoJournal({rows:[['2026-12-19','Философский к�
 ],'2026-12-21')
 assert.equal(merged.added,1)
 assert.equal(merged.rows.length,2)
+const {findMissingSheetRows}=await import('./sync-sheet.mjs')
+const sheetSample=[
+ ['Дата','Название фильма/книги','Режиссер/писатель','Год выпуска/издания','Клуб','Примечание'],
+ ['19.12.2026','Тупик','Роман Полански','1966','Киноклуб',''],
+ ['27.12.2026','Карнавальная ночь','Эльдар Рязанов','1956','Киноклуб','']
+]
+const missingForSheet=findMissingSheetRows(sheetSample,[
+ {date:'2026-12-19',club:'Киноклуб',title:'Тупик',author:'Роман Полански',year:'1966'},
+ {date:'2026-12-26',club:'Киноклуб',title:'Карнавальная ночь',author:'Эльдар Рязанов',year:'1956'},
+ {date:'2026-12-26',club:'Артхаус-клуб',title:'Новый показ',author:'Режиссёр',year:'2025'},
+ {date:'2027-01-30',club:'Философский клуб',title:'Общество сториселлинга',author:'Бён-Чхоль Хан',year:''}
+],'2026-12-28')
+assert.equal(missingForSheet.length,1)
+assert.deepEqual(missingForSheet[0].values,['26.12.2026','Новый показ','Режиссёр','2025','Артхаус-клуб'])
 console.log('Programme tests passed')
