@@ -72,6 +72,20 @@ for(const id of ['timelineYear','albumSearch','order'])$(id).oninput=()=>showArc
 $('clearAlbums').onclick=()=>{$('timelineYear').value='';$('albumSearch').value='';$('order').value='new';showArchive(true)};
 $('previewAlbums').innerHTML=photoAlbums.slice(0,12).map(albumCard).join('');rail($('previewAlbums'));
 $('previewCount').textContent=summary(photoAlbums);
+let gridMode=false
+function setGrid(on){
+ gridMode=on&&currentAlbum?.pics.length>1
+ viewer.classList.toggle('gridView',gridMode)
+ const btn=$('photoGridBtn')
+ if(btn){btn.setAttribute('aria-pressed',String(gridMode));btn.textContent=gridMode?'К снимку':'Все фото'}
+ if(!gridMode){picture(frameNo,false);return}
+ const a=currentAlbum,sheet=document.createElement('div')
+ sheet.className='photoSheet'
+ sheet.innerHTML=a.pics.map((k,i)=>'<button type="button" data-frame="'+i+'"'+(i===frameNo?' aria-current="true"':'')+' aria-label="Снимок '+(i+1)+' из '+a.pics.length+'"><img loading="lazy" decoding="async" alt="" src="gallery/'+k+'.webp"></button>').join('')
+ $('photoStage').replaceChildren(sheet)
+ $('photoStage').scrollTop=0
+ sheet.querySelector('[aria-current=true]')?.scrollIntoView({block:'center'})
+}
 function picture(index,animate=allowMotion()){
  const a=currentAlbum,n=a.pics.length;
  frameNo=(index+n)%n;
@@ -88,17 +102,27 @@ function openAlbum(id){
  currentAlbum=photoAlbums.find(a=>a.id===id);if(!currentAlbum)return;
  $('albumName').textContent=currentAlbum.title;
  $('albumWhen').textContent=albumDate(currentAlbum);
- viewer.classList.toggle('motionOpen',allowMotion());picture(0,false);viewer.showModal();document.body.style.overflow='hidden';
+ const btn=$('photoGridBtn')
+ if(btn)btn.hidden=currentAlbum.pics.length<2
+ frameNo=0
+ viewer.classList.toggle('motionOpen',allowMotion());setGrid(false);viewer.showModal();document.body.style.overflow='hidden';
 }
+$('photoGridBtn').onclick=()=>setGrid(!gridMode)
+$('photoStage').addEventListener('click',e=>{
+ const b=e.target.closest('[data-frame]')
+ if(!b||!gridMode)return
+ frameNo=Number(b.dataset.frame)
+ setGrid(false)
+})
 document.addEventListener('click',event=>{
  if(event.target.closest('a'))return;
  const target=event.target.closest('.album')?.querySelector('[data-album]');if(target)openAlbum(target.dataset.album)
 });
-viewer.onclose=()=>{document.body.style.overflow='';$('photoStage').replaceChildren()};
-viewer.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();picture(frameNo+(e.key==='ArrowRight'?1:-1),false)}};
+viewer.onclose=()=>{gridMode=false;viewer.classList.remove('gridView');document.body.style.overflow='';$('photoStage').replaceChildren()};
+viewer.onkeydown=e=>{if(!gridMode&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){e.preventDefault();picture(frameNo+(e.key==='ArrowRight'?1:-1),false)}};
 let touch;
-viewer.addEventListener('touchstart',e=>{touch=e.touches[0]},{passive:true});
-viewer.addEventListener('touchend',e=>{if(!touch)return;const dx=e.changedTouches[0].clientX-touch.clientX,dy=e.changedTouches[0].clientY-touch.clientY;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.4)picture(frameNo+(dx<0?1:-1));touch=null},{passive:true});
+viewer.addEventListener('touchstart',e=>{if(!gridMode)touch=e.touches[0]},{passive:true});
+viewer.addEventListener('touchend',e=>{if(!touch||gridMode)return;const dx=e.changedTouches[0].clientX-touch.clientX,dy=e.changedTouches[0].clientY-touch.clientY;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.4)picture(frameNo+(dx<0?1:-1));touch=null},{passive:true});
 $('photoPrev').onclick=()=>picture(frameNo-1);$('photoNext').onclick=()=>picture(frameNo+1);
 const menuButton=$('menuToggle'),mainNav=$('mainNav')
 function menuToggle(open){
