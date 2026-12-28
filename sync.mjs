@@ -128,6 +128,19 @@ async function fetchRatings(tmdbId,typ,ext={}){
  if(imdbId)out.imdbId=imdbId;
  return out
 }
+function loadArchiveSigs(){
+ const sigs=new Set();
+ try{
+  const src=fs.readFileSync('public/data.js','utf8');
+  const start=src.indexOf('const films=')+12,end=src.indexOf(';const events=');
+  if(start>=12&&end>start){
+   for(const f of JSON.parse(src.slice(start,end))){
+    if(f.source?.length===3)sigs.add(JSON.stringify([f.club,...f.source]));
+   }
+  }
+ }catch{}
+ return sigs
+}
 async function extra(r,secret){
  const [,club,title,,year]=r,typ=club==='ТВ-клуб'?'tv':'movie';
  if(/Книжный|Философский/.test(club)){const hit=await findCover(title,r[3]);return hit?{cover:hit.cover}:{}}
@@ -136,9 +149,18 @@ async function extra(r,secret){
   let url=new URL('https://api.themoviedb.org/3/'+path);url.search=new URLSearchParams({api_key:secret,language:'ru-RU',...query});
   const res=await fetch(url,{signal:AbortSignal.timeout(6500)});if(!res.ok)throw Error('enrichment');return res.json()
  }
- const found=(await api('search/'+typ,{query:title})).results.filter(x=>[x.title,x.name,x.original_title,x.original_name].some(n=>n&&norm(n)===norm(title))&&(x.release_date||x.first_air_date||'').slice(0,4)===year.slice(0,4));
- if(found.length!==1)return {};
- let m=await api(typ+'/'+found[0].id,{append_to_response:'credits,external_ids'});
+ const candidates=[title];
+ const stripped=title.replace(/\s*\([^)]*\)\s*/g,' ').replace(/\s+/g,' ').trim();
+ if(stripped&&stripped!==title)candidates.push(stripped);
+ const paren=title.match(/\(([^)]{2,60})\)/)?.[1]?.trim();
+ if(paren&&!/^\d{4}$/.test(paren))candidates.push(paren);
+ let hit=null;
+ for(const q of candidates){
+  const found=(await api('search/'+typ,{query:q})).results.filter(x=>[x.title,x.name,x.original_title,x.original_name].some(n=>n&&norm(n)===norm(q))&&(x.release_date||x.first_air_date||'').slice(0,4)===year.slice(0,4));
+  if(found.length===1){hit=found[0];break}
+ }
+ if(!hit)return {};
+ let m=await api(typ+'/'+hit.id,{append_to_response:'credits,external_ids'});
  const poster=await mirrorTmdbPoster(m.poster_path,m.id);
  const scores=await fetchRatings(m.id,typ,m.external_ids||{});
  return {tm:m.id,tv:typ==='tv',summary:clip(m.overview||''),actors:(m.credits?.cast||[]).slice(0,5).map(x=>x.name),min:m.runtime||null,genres:m.genres.map(x=>x.name),countries:(m.production_countries||[]).map(x=>ruCountry(x.iso_3166_1,x.name)).filter(Boolean),...(poster?{poster}:{}),...scores}
@@ -158,11 +180,12 @@ async function refresh(env,previous){
   }catch{}
  }
  if(previous&&rows.length<previous.rows.length-4)throw Error('unexpected deletion');
- let extras={},budget=10;
+ const archiveSigs=loadArchiveSigs();
+ let extras={},budget=25;
  for(let r of rows){
-  const k=JSON.stringify(r),slot=r[0]+'|'+r[1];
+  const k=JSON.stringify(r),slot=r[0]+'|'+r[1],sig=JSON.stringify([r[1],r[2],r[3],r[4]]);
   const fallback=vkExtras[k]||vkBySlot[slot]||{};
-  if(r[0]<='2026-12-06'&&!vkExtras[k])continue;
+  if(archiveSigs.has(sig)&&!vkExtras[k])continue;
   const prev=previous?.extras[k];
   const needsRepair=prev&&( /^https:\/\/image\.tmdb\.org\//.test(prev.poster||'') || (prev.countries||[]).some(c=>enCountryCode[c]) || (prev.tm&&prev.kp==null&&prev.imdb==null) );
   if(prev&&Object.keys(prev).length&&!needsRepair&&(prev.tm||!env.TMDB_API_KEY||/Книжный|Философский/.test(r[1]))){
