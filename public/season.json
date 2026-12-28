@@ -1,5 +1,5 @@
 {
-  "checked": "2026-12-28T15:36:29.408Z",
+  "checked": "2026-12-28T19:36:49.333Z",
   "albumId": 170121197,
   "items": [
     {
@@ -35,6 +35,23 @@
     },
     {
       "tm": 442269,
+      "id": 253313,
+      "imdbId": "tt0057657",
+      "kp": 7.9,
+      "imdb": 7.1,
+      "min": 94,
+      "genres": [
+        "драма",
+        "комедия"
+      ],
+      "actors": [
+        "Jacques Charrier",
+        "Marie-José Nat",
+        "Michel Subor",
+        "Маша Мериль",
+        "Blanchette Brunoy"
+      ],
+      "poster": "posters/tm-442269.jpg",
       "title": "Жан Марк или супружеская жизнь",
       "year": 1964,
       "dir": "Андре Кайят",
@@ -44,43 +61,18 @@
       "club": "Киноклуб",
       "listDate": "2026-11-01",
       "link": "https://vk.ru/wall-49739201_3113",
-      "source": "wall",
-      "tv": false,
-      "summary": "",
-      "actors": [
-        "Jacques Charrier",
-        "Marie-José Nat",
-        "Michel Subor",
-        "Маша Мериль",
-        "Blanchette Brunoy"
-      ],
-      "min": 94,
-      "genres": [
-        "драма",
-        "комедия"
-      ],
-      "poster": "posters/tm-442269.jpg",
-      "id": 253313,
-      "kp": 7.9,
-      "imdb": 7.1,
-      "imdbId": "tt0057657"
+      "source": "wall"
     },
     {
       "tm": 422897,
-      "title": "Франсуаза, или Супружеская жизнь",
-      "year": 1964,
-      "dir": "Андре Кайят",
-      "countries": [
-        "Германия",
-        "Франция",
-        "Италия"
+      "id": 70911,
+      "imdbId": "tt0057656",
+      "kp": 7.9,
+      "imdb": 7.1,
+      "min": 92,
+      "genres": [
+        "драма"
       ],
-      "club": "Киноклуб",
-      "listDate": "2026-11-01",
-      "link": "https://vk.ru/wall-49739201_3113",
-      "source": "wall",
-      "tv": false,
-      "summary": "",
       "actors": [
         "Marie-José Nat",
         "Jacques Charrier",
@@ -88,30 +80,31 @@
         "Маша Мериль",
         "Giani Esposito"
       ],
-      "min": 92,
-      "genres": [
-        "драма"
-      ],
       "poster": "posters/tm-422897.jpg",
-      "id": 70911,
-      "kp": 7.9,
-      "imdb": 7.1,
-      "imdbId": "tt0057656"
-    },
-    {
-      "tm": 17909,
-      "title": "Кто там поёт",
-      "year": 1980,
-      "dir": "Слободан Шиян",
+      "title": "Франсуаза, или Супружеская жизнь",
+      "year": 1964,
+      "dir": "Андре Кайят",
       "countries": [
-        "Сербия"
+        "Франция"
       ],
       "club": "Киноклуб",
       "listDate": "2026-11-01",
       "link": "https://vk.ru/wall-49739201_3113",
-      "source": "wall",
-      "tv": false,
+      "source": "wall"
+    },
+    {
+      "tm": 17909,
+      "id": 56709,
+      "imdbId": "tt0076276",
+      "kp": 7.7,
+      "imdb": 8.7,
+      "min": 86,
       "summary": "5 апреля 1941 года в автобусе, отправляющемся в Белград, собралась очень замечательная компания…",
+      "genres": [
+        "драма",
+        "комедия",
+        "приключения"
+      ],
       "actors": [
         "Pavle Vuisić",
         "Dragoslav 'Dragan' Nikolić",
@@ -119,17 +112,17 @@
         "Aleksandar Berček",
         "Neda Arnerić"
       ],
-      "min": 86,
-      "genres": [
-        "драма",
-        "комедия",
-        "приключения"
-      ],
       "poster": "posters/tm-17909.jpg",
-      "id": 56709,
-      "kp": 7.7,
-      "imdb": 8.7,
-      "imdbId": "tt0076276"
+      "title": "Кто там поёт",
+      "year": 1980,
+      "dir": "Слободан Шиян",
+      "countries": [
+        "Югославия"
+      ],
+      "club": "Киноклуб",
+      "listDate": "2026-11-01",
+      "link": "https://vk.ru/wall-49739201_3113",
+      "source": "wall"
     },
     {
       "tm": 17078,
@@ -284,6 +277,17 @@
       "listDate": "2026-06-27",
       "link": "https://vk.ru/wall-49739201_3046",
       "source": "wall"
+    },
+    {
+      "title": "Орёл",
+      "year": 2015,
+      "dir": "Декстер Флетчер",
+      "countries": [],
+      "club": "Киноклуб",
+      "listDate": "2026-12-28",
+      "link": "https://vk.ru/photo-49739201_457245615",
+      "source": "album",
+      "poster": "posters/vk-p-457245615.jpg"
     }
   ]
 }
