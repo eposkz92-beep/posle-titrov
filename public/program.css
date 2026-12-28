@@ -32,7 +32,7 @@
 .noDateMatch{padding:28px 0;border-top:1px solid #ffffff22;color:#c2c4ce}
 #notices:not(:empty){padding:20px;margin-top:24px}
 #notices p{margin-top:12px}
-#homeSeason{padding-top:clamp(28px,4vw,52px)}
+#homeFeatured{padding-top:clamp(28px,4vw,52px)}
 #agendaSeason{margin-top:clamp(44px,6vw,78px);padding-top:clamp(28px,4vw,48px);border-top:1px solid #ffffff1e}
 .seasonNote{color:#b4b5bf;font-size:15px;margin:8px 0 0;max-width:60ch}
 .seasonRail .film em+em{color:#8c8f9c;font-size:13px;margin-top:3px}
