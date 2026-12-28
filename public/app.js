@@ -301,11 +301,78 @@ function card(f,i,count=1,home=false,tools=true){return '<article class="film"><
 setTimeout(()=>{if(!shownSlide){drawSlideButtons();feature(0,false,true)}},early.slide?8000:2500)
 {const seen=new Set,top=[];for(let i=films.length-1;i>=0&&top.length<16;i--){const f=films[i],k=f.id??f.title+'|'+f.year;if(f.book||!f.poster||seen.has(k))continue;seen.add(k);top.push(f)}$('featured').innerHTML=top.map((f,i)=>card(f,i,1,true)).join('');rail($('featured'))}
 function rail(list){
- const row=list.previousElementSibling,name=row.querySelector('h2').textContent,nav=document.createElement('div'),b=[-1,1].map(d=>{const x=document.createElement('button');x.type='button';x.textContent=d<0?'‹':'›';x.setAttribute('aria-label',name+(d<0?': назад':': вперёд'));x.onclick=()=>{if(x.getAttribute('aria-disabled')==='true')return;const step=list.children[1]?.offsetLeft-list.firstElementChild.offsetLeft;if(!step)return;const size=Math.max(1,Math.floor(list.clientWidth/step)-1);list.scrollTo({left:(Math.round(list.scrollLeft/step)+d*size)*step,behavior:allowMotion()?'smooth':'instant'})};return x})
+ const row=list.closest('section')?.querySelector('.row')||list.previousElementSibling
+ if(!row)return
+ row.querySelector('.railNav')?.remove()
+ const name=row.querySelector('h2').textContent,nav=document.createElement('div'),b=[-1,1].map(d=>{const x=document.createElement('button');x.type='button';x.textContent=d<0?'‹':'›';x.setAttribute('aria-label',name+(d<0?': назад':': вперёд'));x.onclick=()=>{if(x.getAttribute('aria-disabled')==='true')return;const step=list.children[1]?.offsetLeft-list.firstElementChild.offsetLeft;if(!step)return;const size=Math.max(1,Math.floor(list.clientWidth/step)-1);list.scrollTo({left:(Math.round(list.scrollLeft/step)+d*size)*step,behavior:allowMotion()?'smooth':'instant'})};return x})
  nav.className='railNav';nav.append(...b);row.append(nav)
  const update=()=>{const max=list.scrollWidth-list.clientWidth;nav.hidden=max<=1;b[0].setAttribute('aria-disabled',String(list.scrollLeft<=1));b[1].setAttribute('aria-disabled',String(list.scrollLeft>=max-1))}
- list.onscroll=update;new ResizeObserver(update).observe(list);update()
+ list.onscroll=update;if(list._railObs)list._railObs.disconnect();list._railObs=new ResizeObserver(update);list._railObs.observe(list);update()
 }
+let seasonFilms=[]
+const seasonCacheKey='etv:season:v1'
+function isScreenedInCatalog(item){
+ const target=clean(item?.title||'')
+ if(!target)return true
+ const y=item?.year?Number(String(item.year).slice(0,4)):null
+ const cutoff=item?.listDate&&/^\d{4}-\d{2}-\d{2}$/.test(item.listDate)?new Date(Date.parse(item.listDate+'T00:00:00Z')-7*86400000).toISOString().slice(0,10):''
+ return films.some(f=>{
+  if(cutoff&&f.date&&f.date<cutoff)return false
+  const k=clean(f.title||'')
+  if(!k)return false
+  const fy=f.year?Number(f.year):null
+  const close=!y||!fy||Math.abs(fy-y)<=1
+  if(k===target&&close)return true
+  if(y&&fy&&Math.abs(fy-y)<=1&&k.length>=5&&target.length>=5&&(k.includes(target)||target.includes(k)))return true
+  return false
+ })
+}
+function safeSeasonLink(url){
+ try{const u=new URL(url);if(u.protocol==='https:'&&/^(?:www\.)?vk\.(?:ru|com)$/.test(u.hostname))return u.href}catch{}
+ return ''
+}
+function seasonCard(f,i){
+ return '<article class="film"><button type="button" class="filmOpen" data-site="seasonDetails" data-num="'+i+'">'+art(f)+rating(f)+'<b>'+esc(f.title)+'</b><em>'+[f.year,f.dir].filter(Boolean).map(esc).join(' · ')+'</em>'+(f.club?'<em>'+esc(f.club)+'</em>':'')+'</button></article>'
+}
+function renderSeason(items){
+ const safePoster=p=>typeof p==='string'&&/^(?:posters(?:\/books)?|gallery)\/[\w.-]+\.(?:webp|jpe?g)$/.test(p)?p:''
+ seasonFilms=(Array.isArray(items)?items:[]).filter(item=>item?.title&&!isScreenedInCatalog(item)).map(item=>({...item,poster:safePoster(item.poster)}))
+ const html=seasonFilms.map(seasonCard).join('')
+ for(const [secId,listId] of [['homeSeason','homeSeasonList'],['agendaSeason','agendaSeasonList']]){
+  const sec=$(secId),list=$(listId)
+  if(!sec||!list)continue
+  sec.hidden=!seasonFilms.length
+  if(!seasonFilms.length){list.innerHTML='';continue}
+  list.innerHTML=html
+  rail(list)
+ }
+}
+function seasonDetails(i){
+ const f=seasonFilms[i]
+ if(!f)return
+ const url=kpurl(f),vk=safeSeasonLink(f.link)
+ dialog('<div class="detail"><div>'+art(f,'L')+'<a class="kpout" href="'+esc(url)+'" target="_blank" rel="noopener">'+(f.id?'Открыть на Кинопоиске':'Найти на Кинопоиске')+'</a></div><div><small>Фильм сезона · '+esc(f.club||'Киноклуб')+'</small><h2>'+esc(f.title)+'</h2>'+[f.year,duration(f.min),...(f.countries||[])].filter(Boolean).map(esc).join(' · ')+rating(f,true)+'<p>'+esc(f.dir||'')+(f.genres?.length?'<br>'+f.genres.map(esc).join(', '):'')+'</p>'+(f.summary?'<p>'+esc(f.summary)+'</p>':'')+(f.actors?.length?'<h3>В ролях</h3><p>'+f.actors.map(esc).join(', ')+'</p>':'')+'<h3>В программе клуба</h3><p>Фильм в списке сезона — дата показа появится в афише.'+(vk?' <a href="'+esc(vk)+'" target="_blank" rel="noopener">Список во ВКонтакте</a>':'')+'</p></div></div>')
+ $('detail').scrollTop=0
+}
+(async function loadSeason(){
+ let best=null
+ try{
+  const cached=JSON.parse(localStorage.getItem(seasonCacheKey))
+  if(Array.isArray(cached?.items)){best=cached;renderSeason(cached.items)}
+ }catch{}
+ const own=await early.season
+ const host=location.hostname
+ const mirror=host&&!host.endsWith('.github.io')&&!/^(localhost|127\.0\.0\.1)$/.test(host)?getJson(feed+'season.json').catch(()=>null):Promise.resolve(null)
+ const pick=cand=>{
+  if(!Array.isArray(cand?.items))return
+  if(!best||(cand.checked||'')>=(best.checked||'')){
+   best=cand;renderSeason(cand.items)
+   try{localStorage.setItem(seasonCacheKey,JSON.stringify(cand))}catch{}
+  }
+ }
+ pick(own)
+ pick(await mirror)
+})()
 function dialog(body){
  const box=$('detail'),opener=document.activeElement
  const index=opener?.dataset.num||opener?.dataset.v
@@ -677,6 +744,6 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('theater').hidde
 document.addEventListener('click',event=>{
  if(event.target.closest('[data-mark],[data-events]')&&!window.etvAccount){navigate('profile');return}
  const b=event.target.closest('[data-site]');if(!b)return
- const ops={show,music,reset,expand,about,hideMusic,stopStream,closeShow,details,feature:i=>feature(i,true),overview:()=>openStats(0),life:()=>openStats(6),director,switchTab,drill,play,spotify,close:()=>closeDialog(b.closest('dialog')),refresh:()=>location.reload()}
+ const ops={show,music,reset,expand,about,hideMusic,stopStream,closeShow,details,seasonDetails,feature:i=>feature(i,true),overview:()=>openStats(0),life:()=>openStats(6),director,switchTab,drill,play,spotify,close:()=>closeDialog(b.closest('dialog')),refresh:()=>location.reload()}
  if(Object.hasOwn(ops,b.dataset.site))ops[b.dataset.site](Number(b.dataset.num))
 })

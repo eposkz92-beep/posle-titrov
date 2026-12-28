@@ -3,7 +3,7 @@
 const early=(()=>{
  const get=name=>fetch('./'+name,{cache:'no-cache',credentials:'omit',signal:AbortSignal.timeout(6000)})
   .then(r=>r.ok?r.json():null).catch(()=>null)
- const data={journal:get('journal.json'),agenda:get('agenda.json'),slide:'',buttons:''}
+ const data={journal:get('journal.json'),agenda:get('agenda.json'),season:get('season.json'),slide:'',buttons:''}
  if(!['','#home'].includes(location.hash))return data
  let saved
  try{saved=JSON.parse(localStorage.getItem('etv:firstSlide'))}catch{}

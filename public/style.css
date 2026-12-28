@@ -54,10 +54,10 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px soli
  .album:hover img,.album:focus-visible img,#slides .active,#slides button:hover{transform:none}
 }
 
-#featured,#previewAlbums{display:grid;grid-auto-flow:column;grid-template-columns:none;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;min-width:0;padding:10px;scroll-padding-inline:10px;margin:14px -10px 0}
-#featured::-webkit-scrollbar,#previewAlbums::-webkit-scrollbar{display:none}
-#featured>*,#previewAlbums>*{scroll-snap-align:start;min-width:0}
-#featured{grid-auto-columns:calc((100% - 5*1.4vw)/6)}
+#featured,#previewAlbums,.seasonRail{display:grid;grid-auto-flow:column;grid-template-columns:none;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;min-width:0;padding:10px;scroll-padding-inline:10px;margin:14px -10px 0}
+#featured::-webkit-scrollbar,#previewAlbums::-webkit-scrollbar,.seasonRail::-webkit-scrollbar{display:none}
+#featured>*,#previewAlbums>*,.seasonRail>*{scroll-snap-align:start;min-width:0}
+#featured,.seasonRail{grid-auto-columns:calc((100% - 5*1.4vw)/6)}
 #previewAlbums{grid-auto-columns:calc((100% - 2*1.7vw)/3)}
 .collection,.preview{min-width:0}
 .row:has(.railNav){flex-wrap:wrap;gap:8px 16px}.row:has(.railNav)>.all{margin-left:auto}
@@ -65,8 +65,8 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px soli
 .railNav button{width:42px;height:42px;border-radius:50%;border:1px solid #ffffff40;background:#1119;color:inherit;font-size:22px;line-height:1;padding:0;display:grid;place-items:center}
 .railNav button:hover,.railNav button:focus-visible{border-color:var(--gold);color:var(--gold)}
 .railNav button[aria-disabled=true]{opacity:.35;cursor:default;pointer-events:none}
-@media(max-width:1100px){#featured{grid-auto-columns:calc((100% - 3*1.4vw)/4)}}
+@media(max-width:1100px){#featured,.seasonRail{grid-auto-columns:calc((100% - 3*1.4vw)/4)}}
 @media(max-width:1060px){#previewAlbums{grid-auto-columns:calc((100% - 1.7vw)/2)}}
-@media(max-width:760px){#featured{grid-auto-columns:calc((100% - 14px)/2.2)}}
+@media(max-width:760px){#featured,.seasonRail{grid-auto-columns:calc((100% - 14px)/2.2)}}
 @media(max-width:650px){#previewAlbums{grid-auto-columns:calc((100% - 16px)/1.15)}}
-@media(prefers-reduced-motion:reduce){#featured,#previewAlbums{scroll-behavior:auto}}
+@media(prefers-reduced-motion:reduce){#featured,#previewAlbums,.seasonRail{scroll-behavior:auto}}

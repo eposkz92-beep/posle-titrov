@@ -98,4 +98,46 @@ const missingForSheet=findMissingSheetRows(sheetSample,[
 ],'2026-12-28')
 assert.equal(missingForSheet.length,1)
 assert.deepEqual(missingForSheet[0].values,['26.12.2026','Новый показ','Режиссёр','2025','Артхаус-клуб'])
+
+// Season album + wall list parsing and automatic removal of already-screened films
+const {parseSeasonLine,buildSeasonItems,isScreenedInJournal}=await import('./vk-sync.mjs')
+const eddie=parseSeasonLine('«Эдди «Орёл» (2015) Великобритания, реж. Декстер Флетчер;')
+assert.equal(eddie.title,'Эдди «Орёл»')
+assert.equal(eddie.year,2015)
+assert.equal(eddie.dir,'Декстер Флетчер')
+assert.deepEqual(eddie.countries,['Великобритания'])
+
+const seasonBuilt=buildSeasonItems(
+ [
+  {
+   id:3113,owner_id:-49739201,date:Date.parse('2026-11-01T10:00:00Z')/1000,
+   text:'Новый список для последующих субботних просмотров в Киноклубе :\n\n«Займемся любовью» (1960) США, реж. Джордж Кьюкор;\n\n«Жан Марк или супружеская жизнь» (1964)\n«Франсуаза, или Супружеская жизнь» (1964) Франция, реж. Андре Кайят;\n\n«Тупик» (1966) Великобритания, реж. Роман Полански;\n\n*Новый список стартует 7 ноября.'
+  },
+  {
+   id:3046,owner_id:-49739201,date:Date.parse('2026-06-27T10:00:00Z')/1000,
+   text:'Новый список для последующих просмотров в Арт-хаус клубе:\n\n«Крик муравьев» (2006) Иран/Индия, реж. Мохсен Махмальбаф;\n\n«Наука сна» (2006) Франция/Италия, реж. Мишель Гондри.'
+  }
+ ],
+ [
+  {id:457245385,owner_id:-49739201,date:Date.parse('2026-08-06T10:00:00Z')/1000,text:'«Тени в раю» (1986) Финляндия, реж. Аки Каурисмяки;',sizes:[{width:600,url:'https://example.test/p.jpg'}]},
+  {id:457245999,owner_id:-49739201,date:Date.parse('2026-12-27T10:00:00Z')/1000,text:'«Новый фильм» (2025) Франция, реж. Автор;',sizes:[{width:600,url:'https://example.test/n.jpg'}]}
+ ],
+ [
+  ['2017-09-09','Киноклуб','Крик муравьев','Мохсен Махмальбаф','2006'],
+  ['2026-09-19','Киноклуб','Тени в раю','Аки Каурисмяки','1986'],
+  ['2026-11-22','Артхаус-клуб','Наука сна','Мишель Гондри','2006'],
+  ['2026-12-19','Киноклуб','Тупик','Роман Полански','1966']
+ ]
+)
+assert.deepEqual(seasonBuilt.map(x=>x.title),[
+ 'Займемся любовью',
+ 'Жан Марк или супружеская жизнь',
+ 'Франсуаза, или Супружеская жизнь',
+ 'Крик муравьев',
+ 'Новый фильм'
+])
+assert.equal(seasonBuilt[1].dir,'Андре Кайят')
+assert.deepEqual(seasonBuilt[1].countries,['Франция'])
+assert.equal(isScreenedInJournal({title:'Тупик',year:1966,listDate:'2026-11-01'},[['2026-12-19','Киноклуб','Тупик','Роман Полански','1966']]),true)
+assert.equal(isScreenedInJournal({title:'Крик муравьев',year:2006,listDate:'2026-06-27'},[['2017-09-09','Киноклуб','Крик муравьев','Мохсен Махмальбаф','2006']]),false)
 console.log('Programme tests passed')

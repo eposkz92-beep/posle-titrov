@@ -6,6 +6,8 @@ import {fileURLToPath} from 'node:url';
 import {findCover} from './openlibrary.mjs';
 
 const DOMAIN = 'cinemaclub_etv';
+const OWNER_ID = -49739201;
+const SEASON_ALBUM_ID = 170121197;
 const VK_SINCE = '2026-11-25';
 const MONTHS = {
   'января': 1, 'февраля': 2, 'марта': 3, 'апреля': 4, 'мая': 5, 'июня': 6,
@@ -194,12 +196,214 @@ export function parseBlock(text, postDateSec, postId, ownerId, isPaired, photoUr
   };
 }
 
+function pickPhotoSizes(sizes) {
+  if (!Array.isArray(sizes) || !sizes.length) return '';
+  const sorted = sizes.slice().sort((a, b) => a.width - b.width);
+  const best = sorted.find(s => s.width >= 480 && s.width <= 900) || sorted.find(s => s.width >= 480) || sorted.at(-1);
+  return best?.url || '';
+}
+
 function pickPhotoUrl(post) {
   const photos = (post.attachments || []).filter(a => a.type === 'photo' && a.photo?.sizes?.length);
   if (!photos.length) return '';
-  const sizes = photos[0].photo.sizes.slice().sort((a, b) => a.width - b.width);
-  const best = sizes.find(s => s.width >= 480 && s.width <= 900) || sizes.find(s => s.width >= 480) || sizes.at(-1);
-  return best?.url || '';
+  return pickPhotoSizes(photos[0].photo.sizes);
+}
+
+export function normTitle(s) {
+  return String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[^а-яa-z0-9]/g, '');
+}
+
+function shiftIsoDays(iso, deltaDays) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
+  return new Date(Date.parse(iso + 'T00:00:00Z') + deltaDays * 86400000).toISOString().slice(0, 10);
+}
+
+function parseSeasonCountries(raw) {
+  return String(raw || '')
+    .split(/[\/,]/)
+    .map(x => x.trim().replace(/^ССР$/i, 'СССР'))
+    .filter(x => x.length >= 2 && x.length <= 40 && !/^реж\.?/i.test(x))
+    .slice(0, 5);
+}
+
+// Parses a single line from a VK season list or album caption, e.g.:
+// «Эдди «Орёл» (2015) Великобритания, реж. Декстер Флетчер;
+export function parseSeasonLine(rawLine, club = 'Киноклуб') {
+  const line = String(rawLine || '').replace(/\s+/g, ' ').trim();
+  if (!line || !line.includes('«')) return null;
+
+  let title = '';
+  let year = '';
+  let rest = '';
+  const q = extractGuillemets(line);
+  if (q && q.title) {
+    title = q.title;
+    year = q.year;
+    rest = line.slice(q.end);
+  } else {
+    // Handle missing closing outer guillemet like «Эдди «Орёл» (2015)
+    const start = line.indexOf('«');
+    const tail = line.slice(start + 1);
+    const m = tail.match(/^(.+?)\s*\((\d{4}(?:\s*[-–]\s*\d{4})?)\)(.*)$/);
+    if (!m) return null;
+    title = m[1].trim();
+    const opens = (title.match(/«/g) || []).length;
+    const closes = (title.match(/»/g) || []).length;
+    if (closes > opens) title = title.replace(/»+$/, '').trim();
+    else if (opens > closes) title += '»';
+    year = m[2].slice(0, 4);
+    rest = m[3] || '';
+  }
+
+  title = title.replace(/\s+/g, ' ').trim();
+  if (!title || title.length < 2) return null;
+  if (!year) {
+    const ym = rest.match(/\(\s*(1[89]\d{2}|20\d{2})/);
+    if (ym) year = ym[1];
+  }
+  const afterYear = rest.replace(/^\s*\([^)]*\)\s*/, '').trim();
+  let dir = '';
+  let countryPart = afterYear;
+  const rm = afterYear.match(/,?\s*реж\.?:?\s*([^;\n]+)/i);
+  if (rm) {
+    dir = rm[1].replace(/[.;,\s]+$/, '').trim();
+    countryPart = afterYear.slice(0, rm.index).trim();
+  }
+  const countries = parseSeasonCountries(countryPart.replace(/[.;,\s]+$/, ''));
+  return {
+    title,
+    year: year ? Number(year) : null,
+    dir,
+    countries,
+    club
+  };
+}
+
+export function parseSeasonPosts(posts) {
+  const latestByClub = new Map();
+  const sorted = (posts || []).slice().sort((a, b) => (b.date || 0) - (a.date || 0));
+  for (const post of sorted) {
+    const text = String(post.text || '').trim();
+    if (!text) continue;
+    const firstLine = text.split('\n')[0].trim();
+    if (!/новый\s+список\s+для\s+последующих/i.test(firstLine)) continue;
+    const club = normalizeClub(firstLine) || 'Киноклуб';
+    if (latestByClub.has(club)) continue;
+    const listDate = new Date((post.date || 0) * 1000 + 5 * 3600 * 1000).toISOString().slice(0, 10);
+    const link = post.owner_id && post.id ? `https://vk.ru/wall${post.owner_id}_${post.id}` : '';
+    const paragraphs = text.split(/\n{2,}/).slice(1);
+    const items = [];
+    for (const para of paragraphs) {
+      const lines = para.split('\n').map(l => l.trim()).filter(Boolean);
+      const parsed = [];
+      for (const l of lines) {
+        if (/^\*/.test(l)) continue;
+        const item = parseSeasonLine(l, club);
+        if (item) parsed.push(item);
+      }
+      // Diptychs in one paragraph often put shared country & director only on the last line.
+      const sharedDir = parsed.findLast(x => x.dir)?.dir || '';
+      const sharedCountries = parsed.findLast(x => x.countries.length)?.countries || [];
+      for (const item of parsed) {
+        items.push({
+          ...item,
+          dir: item.dir || sharedDir,
+          countries: item.countries.length ? item.countries : sharedCountries,
+          listDate,
+          link,
+          source: 'wall'
+        });
+      }
+    }
+    if (items.length) latestByClub.set(club, items);
+  }
+  // Order: Киноклуб first, then other clubs in CLUB_INDEX order.
+  return [...latestByClub.entries()]
+    .sort(([a], [b]) => (CLUB_INDEX.indexOf(a) + 1 || 99) - (CLUB_INDEX.indexOf(b) + 1 || 99))
+    .flatMap(([, list]) => list);
+}
+
+export function parseSeasonAlbum(photos) {
+  const items = [];
+  for (const photo of photos || []) {
+    const parsed = parseSeasonLine(photo.text || '', 'Киноклуб');
+    if (!parsed) continue;
+    const listDate = new Date((photo.date || 0) * 1000 + 5 * 3600 * 1000).toISOString().slice(0, 10);
+    const ownerId = photo.owner_id || OWNER_ID;
+    items.push({
+      ...parsed,
+      listDate,
+      photoId: photo.id,
+      photoUrl: pickPhotoSizes(photo.sizes),
+      link: photo.id ? `https://vk.ru/photo${ownerId}_${photo.id}` : '',
+      source: 'album'
+    });
+  }
+  return items;
+}
+
+export function isScreenedInJournal(item, journalRows) {
+  const target = normTitle(item?.title);
+  if (!target) return false;
+  const itemYear = item?.year ? Number(String(item.year).slice(0, 4)) : null;
+  const cutoff = item?.listDate ? shiftIsoDays(item.listDate, -7) : '';
+  for (const r of journalRows || []) {
+    const date = Array.isArray(r) ? r[0] : r.date;
+    const title = Array.isArray(r) ? r[2] : r.title;
+    const rawYear = Array.isArray(r) ? r[4] : r.year;
+    if (cutoff && date && date < cutoff) continue;
+    const rk = normTitle(title);
+    if (!rk) continue;
+    const rowYear = rawYear ? Number(String(rawYear).slice(0, 4)) : null;
+    const yearClose = !itemYear || !rowYear || Math.abs(rowYear - itemYear) <= 1;
+    if (rk === target && yearClose) return true;
+    if (itemYear && rowYear && Math.abs(rowYear - itemYear) <= 1 && rk.length >= 5 && target.length >= 5) {
+      if (rk.includes(target) || target.includes(rk)) return true;
+    }
+  }
+  return false;
+}
+
+export function buildSeasonItems(wallPosts, albumPhotos, journalRows, prevItems = []) {
+  const prevByKey = new Map();
+  for (const p of prevItems || []) {
+    prevByKey.set(`${normTitle(p.title)}|${p.year || ''}`, p);
+  }
+  const merged = new Map();
+  const add = (item) => {
+    const key = `${normTitle(item.title)}|${item.year || ''}`;
+    if (!normTitle(item.title)) return;
+    const existing = merged.get(key);
+    if (!existing) {
+      const prev = prevByKey.get(key);
+      // Carry over prior TMDB/rating enrichment so vk-sync doesn't discard what sync.mjs added.
+      const keep = prev ? {
+        ...(prev.tm ? {tm: prev.tm} : {}),
+        ...(prev.id ? {id: prev.id} : {}),
+        ...(prev.imdbId ? {imdbId: prev.imdbId} : {}),
+        ...(prev.kp != null ? {kp: prev.kp} : {}),
+        ...(prev.imdb != null ? {imdb: prev.imdb} : {}),
+        ...(prev.min ? {min: prev.min} : {}),
+        ...(prev.summary ? {summary: prev.summary} : {}),
+        ...(prev.genres?.length ? {genres: prev.genres} : {}),
+        ...(prev.actors?.length ? {actors: prev.actors} : {}),
+        ...(prev.poster ? {poster: prev.poster} : {})
+      } : {};
+      merged.set(key, {...keep, ...item});
+    } else {
+      merged.set(key, {
+        ...existing,
+        dir: existing.dir || item.dir,
+        countries: existing.countries?.length ? existing.countries : item.countries,
+        photoId: existing.photoId || item.photoId,
+        photoUrl: existing.photoUrl || item.photoUrl,
+        listDate: item.listDate && (!existing.listDate || item.listDate > existing.listDate) ? item.listDate : existing.listDate
+      });
+    }
+  };
+  for (const item of parseSeasonPosts(wallPosts)) add(item);
+  for (const item of parseSeasonAlbum(albumPhotos)) add(item);
+  return [...merged.values()].filter(item => !isScreenedInJournal(item, journalRows));
 }
 
 export function parseWall(posts) {
@@ -276,14 +480,9 @@ async function downloadPoster(url, targetPath) {
   return true;
 }
 
-async function fetchWall(token, count = 60) {
-  const body = new URLSearchParams({
-    domain: DOMAIN,
-    count: String(count),
-    v: '5.199',
-    access_token: token
-  });
-  const res = await fetch('https://api.vk.ru/method/wall.get', {
+async function vkApi(method, params, token) {
+  const body = new URLSearchParams({...params, v: '5.199', access_token: token});
+  const res = await fetch(`https://api.vk.ru/method/${method}`, {
     method: 'POST',
     headers: {'Content-Type': 'application/x-www-form-urlencoded'},
     body,
@@ -292,7 +491,32 @@ async function fetchWall(token, count = 60) {
   if (!res.ok) throw Error('VK HTTP ' + res.status);
   const data = await res.json();
   if (data.error) throw Error(`VK API error ${data.error.error_code}: ${data.error.error_msg}`);
-  return data.response?.items || [];
+  return data.response;
+}
+
+async function fetchWall(token, total = 200) {
+  const all = [];
+  for (let offset = 0; offset < total; offset += 100) {
+    const resp = await vkApi('wall.get', {domain: DOMAIN, count: String(Math.min(100, total - offset)), offset: String(offset)}, token);
+    const items = resp?.items || [];
+    all.push(...items);
+    if (items.length < 100) break;
+  }
+  return all;
+}
+
+async function fetchSeasonAlbum(token) {
+  try {
+    const resp = await vkApi('photos.get', {
+      owner_id: String(OWNER_ID),
+      album_id: String(SEASON_ALBUM_ID),
+      count: '100',
+      rev: '1'
+    }, token);
+    return resp?.items || [];
+  } catch {
+    return [];
+  }
 }
 
 async function main() {
@@ -301,7 +525,7 @@ async function main() {
 
   const today = new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Almaty'}).format(new Date());
   const cutoff45 = new Date(Date.parse(today + 'T00:00:00Z') - 45 * 86400000).toISOString().slice(0, 10);
-  const posts = await fetchWall(token, 60);
+  const [posts, albumPhotos] = await Promise.all([fetchWall(token, 200), fetchSeasonAlbum(token)]);
   const events = parseWall(posts);
 
   const journalPath = 'public/journal.json';
@@ -419,11 +643,35 @@ async function main() {
     }));
   }
 
+  // Build public/season.json from VK album 170121197 + latest "Новый список для последующих..." wall posts,
+  // excluding any film already screened in the journal.
+  const seasonPath = 'public/season.json';
+  let prevSeason = [];
+  if (fs.existsSync(seasonPath)) {
+    try { prevSeason = JSON.parse(fs.readFileSync(seasonPath, 'utf8')).items || []; } catch {}
+  }
+  const seasonRaw = buildSeasonItems(posts, albumPhotos, merged.rows, prevSeason);
+  const seasonItems = [];
+  for (const item of seasonRaw) {
+    let poster = item.poster || '';
+    if (!poster && item.photoId && item.photoUrl) {
+      const target = `public/posters/vk-p-${item.photoId}.jpg`;
+      if (await downloadPoster(item.photoUrl, target)) {
+        poster = `posters/vk-p-${item.photoId}.jpg`;
+      }
+    }
+    const {photoUrl, photoId, ...cleanItem} = item;
+    if (poster) cleanItem.poster = poster;
+    seasonItems.push(cleanItem);
+  }
+  fs.writeFileSync(seasonPath, JSON.stringify({checked: nowIso, albumId: SEASON_ALBUM_ID, items: seasonItems}, null, 2) + '\n');
+
   console.log({
     agenda: agendaRows.length,
     upcoming: agendaRows.filter(r => r[0].split('.').reverse().join('-') >= today).length,
     vkJournal: vkEntries.length,
-    addedToJournal: merged.added
+    addedToJournal: merged.added,
+    season: seasonItems.length
   });
 }
 

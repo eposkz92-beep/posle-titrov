@@ -59,6 +59,7 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add public/journal.json public/status.json
           if [ -f public/agenda.json ]; then git add public/agenda.json; fi
+          if [ -f public/season.json ]; then git add public/season.json; fi
           if [ -f vk-journal.json ]; then git add vk-journal.json; fi
           if compgen -G "public/posters/vk-*.jpg" >/dev/null; then git add public/posters/vk-*.jpg; fi
           if compgen -G "public/posters/tm-*.jpg" >/dev/null; then git add public/posters/tm-*.jpg; fi

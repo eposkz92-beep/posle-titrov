@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import {findCover} from './openlibrary.mjs';
-import {mergeVkIntoJournal} from './vk-sync.mjs';
+import {mergeVkIntoJournal,isScreenedInJournal} from './vk-sync.mjs';
 const source='https://docs.google.com/spreadsheets/d/'+process.env.SHEET_ID+'/export?format=csv&gid=0&range=A:F';
 const clubs=['Киноклуб','Книжный клуб','Артхаус-клуб','Аниме-клуб','Хоррор-клуб','ТВ-клуб','Мульт-клуб','Философский клуб','Ностальжи-клуб'];
 function csv(text){
@@ -150,20 +150,59 @@ async function extra(r,secret){
   const res=await fetch(url,{signal:AbortSignal.timeout(6500)});if(!res.ok)throw Error('enrichment');return res.json()
  }
  const candidates=[title];
+ const noQuotes=title.replace(/[«»"„“”]/g,'').replace(/\s+/g,' ').trim();
+ if(noQuotes&&noQuotes!==title)candidates.push(noQuotes);
  const stripped=title.replace(/\s*\([^)]*\)\s*/g,' ').replace(/\s+/g,' ').trim();
- if(stripped&&stripped!==title)candidates.push(stripped);
+ if(stripped&&!candidates.includes(stripped))candidates.push(stripped);
  const paren=title.match(/\(([^)]{2,60})\)/)?.[1]?.trim();
- if(paren&&!/^\d{4}$/.test(paren))candidates.push(paren);
+ if(paren&&!/^\d{4}$/.test(paren)&&!candidates.includes(paren))candidates.push(paren);
+ const targetYear=Number(year.slice(0,4));
  let hit=null;
  for(const q of candidates){
-  const found=(await api('search/'+typ,{query:q})).results.filter(x=>[x.title,x.name,x.original_title,x.original_name].some(n=>n&&norm(n)===norm(q))&&(x.release_date||x.first_air_date||'').slice(0,4)===year.slice(0,4));
-  if(found.length===1){hit=found[0];break}
+  const list=(await api('search/'+typ,{query:q})).results||[];
+  const byName=list.filter(x=>[x.title,x.name,x.original_title,x.original_name].some(n=>n&&norm(n)===norm(q)));
+  const exact=byName.filter(x=>Number((x.release_date||x.first_air_date||'').slice(0,4))===targetYear);
+  if(exact.length===1){hit=exact[0];break}
+  const near=byName.filter(x=>{const y=Number((x.release_date||x.first_air_date||'').slice(0,4));return y&&Math.abs(y-targetYear)<=1});
+  if(near.length===1){hit=near[0];break}
  }
  if(!hit)return {};
  let m=await api(typ+'/'+hit.id,{append_to_response:'credits,external_ids'});
  const poster=await mirrorTmdbPoster(m.poster_path,m.id);
  const scores=await fetchRatings(m.id,typ,m.external_ids||{});
  return {tm:m.id,tv:typ==='tv',summary:clip(m.overview||''),actors:(m.credits?.cast||[]).slice(0,5).map(x=>x.name),min:m.runtime||null,genres:m.genres.map(x=>x.name),countries:(m.production_countries||[]).map(x=>ruCountry(x.iso_3166_1,x.name)).filter(Boolean),...(poster?{poster}:{}),...scores}
+}
+async function refreshSeason(env,rows){
+ const seasonFile='public/season.json';
+ if(!fs.existsSync(seasonFile))return null;
+ let data;
+ try{data=JSON.parse(fs.readFileSync(seasonFile,'utf8'))}catch{return null}
+ if(!Array.isArray(data?.items))return null;
+ const kept=data.items.filter(item=>!isScreenedInJournal(item,rows));
+ const out=[];
+ for(const item of kept){
+  const next={...item};
+  const needsPoster=!next.poster||/^https:\/\/image\.tmdb\.org\//.test(next.poster);
+  const needsEnrich=!next.tm||needsPoster||(next.kp==null&&next.imdb==null);
+  if(needsEnrich&&env.TMDB_API_KEY&&next.year){
+   try{
+    const enriched=await extra(['',next.club||'Киноклуб',next.title,next.dir||'',String(next.year)],env.TMDB_API_KEY);
+    if(Object.keys(enriched).length){
+     Object.assign(next,{
+      ...enriched,
+      dir:next.dir||'',
+      countries:enriched.countries?.length?enriched.countries:(next.countries||[]),
+      poster:enriched.poster||next.poster||''
+     });
+    }
+   }catch{}
+  }
+  if(next.countries?.length)next.countries=next.countries.map(c=>ruCountry('',c));
+  out.push(next);
+ }
+ const updated={...data,checked:new Date().toISOString(),items:out};
+ fs.writeFileSync(seasonFile,JSON.stringify(updated,null,2)+'\n');
+ return out.length;
 }
 async function refresh(env,previous){
  const res=await fetch(source,{redirect:'follow',signal:AbortSignal.timeout(22000),headers:{'Cache-Control':'no-cache'}});
@@ -218,4 +257,5 @@ const result=await refresh(process.env,previous);
 if(result.skipped) throw Error('Invalid club or date in '+result.skipped+' entries');
 fs.writeFileSync(file,JSON.stringify(result));
 fs.writeFileSync('public/status.json',JSON.stringify(stamp(result)));
-console.log(stamp(result));
+const seasonCount=await refreshSeason(process.env,result.rows);
+console.log({...stamp(result),...(seasonCount!=null?{season:seasonCount}:{})});
