@@ -1,5 +1,5 @@
 {
-  "checked": "2026-12-29T16:53:53.385Z",
+  "checked": "2026-12-29T18:25:20.073Z",
   "albumId": 170121197,
   "items": [
     {
@@ -29,7 +29,7 @@
         "США"
       ],
       "club": "Киноклуб",
-      "listDate": "2026-11-01",
+      "listDate": "2026-12-28",
       "link": "https://vk.ru/wall-49739201_3113",
       "source": "wall"
     },
@@ -59,7 +59,7 @@
         "Франция"
       ],
       "club": "Киноклуб",
-      "listDate": "2026-11-01",
+      "listDate": "2026-12-28",
       "link": "https://vk.ru/wall-49739201_3113",
       "source": "wall"
     },
@@ -88,7 +88,7 @@
         "Франция"
       ],
       "club": "Киноклуб",
-      "listDate": "2026-11-01",
+      "listDate": "2026-12-28",
       "link": "https://vk.ru/wall-49739201_3113",
       "source": "wall"
     },
@@ -120,7 +120,7 @@
         "Югославия"
       ],
       "club": "Киноклуб",
-      "listDate": "2026-11-01",
+      "listDate": "2026-12-28",
       "link": "https://vk.ru/wall-49739201_3113",
       "source": "wall"
     },
@@ -151,7 +151,7 @@
         "Иран"
       ],
       "club": "Киноклуб",
-      "listDate": "2026-11-01",
+      "listDate": "2026-12-28",
       "link": "https://vk.ru/wall-49739201_3113",
       "source": "wall"
     },
@@ -182,7 +182,7 @@
         "Великобритания"
       ],
       "club": "Киноклуб",
-      "listDate": "2026-11-01",
+      "listDate": "2026-12-28",
       "link": "https://vk.ru/wall-49739201_3113",
       "source": "wall"
     },
@@ -213,7 +213,7 @@
         "Великобритания"
       ],
       "club": "Киноклуб",
-      "listDate": "2026-11-01",
+      "listDate": "2026-12-28",
       "link": "https://vk.ru/wall-49739201_3113",
       "source": "wall"
     },
@@ -277,17 +277,6 @@
       "listDate": "2026-06-27",
       "link": "https://vk.ru/wall-49739201_3046",
       "source": "wall"
-    },
-    {
-      "poster": "posters/vk-p-457245615.jpg",
-      "title": "Орёл",
-      "year": 2015,
-      "dir": "Декстер Флетчер",
-      "countries": [],
-      "club": "Киноклуб",
-      "listDate": "2026-12-28",
-      "link": "https://vk.ru/photo-49739201_457245615",
-      "source": "album"
     }
   ]
 }

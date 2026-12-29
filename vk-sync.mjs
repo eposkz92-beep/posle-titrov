@@ -228,29 +228,37 @@ function parseSeasonCountries(raw) {
 
 // Parses a single line from a VK season list or album caption, e.g.:
 // «Эдди «Орёл» (2015) Великобритания, реж. Декстер Флетчер;
+// Эдди «Орёл» (2015), реж.: Декстер Флетчер;
 export function parseSeasonLine(rawLine, club = 'Киноклуб') {
   const line = String(rawLine || '').replace(/\s+/g, ' ').trim();
-  if (!line || !line.includes('«')) return null;
+  if (!line || /^\*/.test(line)) return null;
 
   let title = '';
   let year = '';
   let rest = '';
-  const q = extractGuillemets(line);
-  if (q && q.title) {
-    title = q.title;
-    year = q.year;
-    rest = line.slice(q.end);
+  if (line.startsWith('«')) {
+    const q = extractGuillemets(line);
+    if (q && q.title) {
+      title = q.title;
+      year = q.year;
+      rest = line.slice(q.end);
+    } else {
+      // Handle missing closing outer guillemet like «Эдди «Орёл» (2015)
+      const tail = line.slice(1);
+      const m = tail.match(/^(.+?)\s*\((\d{4}(?:\s*[-–]\s*\d{4})?)\)(.*)$/);
+      if (!m) return null;
+      title = m[1].trim();
+      const opens = (title.match(/«/g) || []).length;
+      const closes = (title.match(/»/g) || []).length;
+      if (closes > opens) title = title.replace(/»+$/, '').trim();
+      else if (opens > closes) title += '»';
+      year = m[2].slice(0, 4);
+      rest = m[3] || '';
+    }
   } else {
-    // Handle missing closing outer guillemet like «Эдди «Орёл» (2015)
-    const start = line.indexOf('«');
-    const tail = line.slice(start + 1);
-    const m = tail.match(/^(.+?)\s*\((\d{4}(?:\s*[-–]\s*\d{4})?)\)(.*)$/);
+    const m = line.match(/^(.+?)\s*\((\d{4}(?:\s*[-–]\s*\d{4})?)\)(.*)$/);
     if (!m) return null;
-    title = m[1].trim();
-    const opens = (title.match(/«/g) || []).length;
-    const closes = (title.match(/»/g) || []).length;
-    if (closes > opens) title = title.replace(/»+$/, '').trim();
-    else if (opens > closes) title += '»';
+    title = m[1].replace(/^["„“”]+|["„“”]+$/g, '').trim();
     year = m[2].slice(0, 4);
     rest = m[3] || '';
   }
@@ -261,7 +269,7 @@ export function parseSeasonLine(rawLine, club = 'Киноклуб') {
     const ym = rest.match(/\(\s*(1[89]\d{2}|20\d{2})/);
     if (ym) year = ym[1];
   }
-  const afterYear = rest.replace(/^\s*\([^)]*\)\s*/, '').trim();
+  const afterYear = rest.replace(/^\s*\([^)]*\)\s*/, '').replace(/^,\s*/, '').trim();
   let dir = '';
   let countryPart = afterYear;
   const rm = afterYear.match(/,?\s*реж\.?:?\s*([^;\n]+)/i);
@@ -326,18 +334,29 @@ export function parseSeasonPosts(posts) {
 export function parseSeasonAlbum(photos) {
   const items = [];
   for (const photo of photos || []) {
-    const parsed = parseSeasonLine(photo.text || '', 'Киноклуб');
-    if (!parsed) continue;
+    const raw = String(photo.text || '').trim();
+    if (!raw) continue;
+    // Handle multi-film diptych captions such as:
+    // "Жан Марк или супружеская жизнь (1964), Франсуаза, или Супружеская жизнь (1964), реж.: Андре Кайят;"
+    const parts = raw.split(/(?<=\(\d{4}\))\s*[,;\n]+\s*(?!реж\.?)/i).map(s => s.trim()).filter(Boolean);
+    const parsed = parts.map(p => parseSeasonLine(p, 'Киноклуб')).filter(Boolean);
+    if (!parsed.length) continue;
+    const sharedDir = parsed.findLast(x => x.dir)?.dir || '';
+    const sharedCountries = parsed.findLast(x => x.countries.length)?.countries || [];
     const listDate = new Date((photo.date || 0) * 1000 + 5 * 3600 * 1000).toISOString().slice(0, 10);
     const ownerId = photo.owner_id || OWNER_ID;
-    items.push({
-      ...parsed,
-      listDate,
-      photoId: photo.id,
-      photoUrl: pickPhotoSizes(photo.sizes),
-      link: photo.id ? `https://vk.ru/photo${ownerId}_${photo.id}` : '',
-      source: 'album'
-    });
+    for (const item of parsed) {
+      items.push({
+        ...item,
+        dir: item.dir || sharedDir,
+        countries: item.countries.length ? item.countries : sharedCountries,
+        listDate,
+        photoId: photo.id,
+        photoUrl: pickPhotoSizes(photo.sizes),
+        link: photo.id ? `https://vk.ru/photo${ownerId}_${photo.id}` : '',
+        source: 'album'
+      });
+    }
   }
   return items;
 }
