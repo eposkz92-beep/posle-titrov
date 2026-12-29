@@ -1,5 +1,5 @@
 {
-  "checked": "2026-12-28T19:36:49.333Z",
+  "checked": "2026-12-29T16:53:53.385Z",
   "albumId": 170121197,
   "items": [
     {
@@ -279,6 +279,7 @@
       "source": "wall"
     },
     {
+      "poster": "posters/vk-p-457245615.jpg",
       "title": "Орёл",
       "year": 2015,
       "dir": "Декстер Флетчер",
@@ -286,8 +287,7 @@
       "club": "Киноклуб",
       "listDate": "2026-12-28",
       "link": "https://vk.ru/photo-49739201_457245615",
-      "source": "album",
-      "poster": "posters/vk-p-457245615.jpg"
+      "source": "album"
     }
   ]
 }
