@@ -462,7 +462,7 @@ function restoreCatalog(data){
 }
 restoreCatalog(readView('catalog'))
 function inSample(f,t){
- return t===null||t===1||(!f.book&&f.club!=='ТВ-клуб'&&(!(t===3||t===4)||f.originalSample)&&(t!==2||f.dir===$('query').value))
+ return t===null||t===1||(!f.book&&f.club!=='ТВ-клуб'&&(t!==3||f.genres?.length)&&(t!==4||f.countries?.length)&&(t!==2||f.dir===$('query').value))
 }
 let limit=24,results=[],matches,counts;
 $('filterToggle').addEventListener('click',()=>{
@@ -552,10 +552,10 @@ function animateMetrics(){
  metricFrame=requestAnimationFrame(tick)
 }
 function stats(index=tab,changed=false){tab=index;let year=$('period').value;if(year&&tab===0)tab=1;if(changed)saveView('stats',{tab,year});
-const ev=events.filter(e=>e[0].startsWith(year)),all=films.filter(f=>f.date.startsWith(year)),subset=all.filter(f=>!f.book&&f.club!=='ТВ-клуб'),known=subset.filter(f=>f.originalSample);
+const ev=events.filter(e=>e[0].startsWith(year)),all=films.filter(f=>f.date.startsWith(year)),subset=all.filter(f=>!f.book&&f.club!=='ТВ-клуб'),timed=subset.filter(f=>f.min>0),withGenres=subset.filter(f=>f.genres?.length),withCountries=subset.filter(f=>f.countries?.length);
 if(metricYear!==year){
  metricYear=year
- $('metrics').innerHTML=[[uniq(ev.map(e=>e[0])).length,'Дней встреч'],[ev.length,'Записей в журнале'],[subset.length,'Кинопрограмм'],[Math.floor(known.reduce((n,f)=>n+f.min,0)/60),'Часов кино <span>по данным о '+known.length+' '+(known.length%10===1&&known.length%100!==11?'показе':'показах')+'</span>']].map(([n,s])=>'<div><strong data-n="'+n+'">'+fmt(n)+'</strong>'+s+'</div>').join('');
+ $('metrics').innerHTML=[[uniq(ev.map(e=>e[0])).length,'Дней встреч'],[ev.length,'Записей в журнале'],[subset.length,'Кинопрограмм'],[Math.floor(timed.reduce((n,f)=>n+f.min,0)/60),'Часов кино <span>по данным о '+timed.length+' '+(timed.length%10===1&&timed.length%100!==11?'показе':'показах')+'</span>']].map(([n,s])=>'<div><strong data-n="'+n+'">'+fmt(n)+'</strong>'+s+'</div>').join('');
  animateMetrics()
 }else finishMetrics()
 if(!$('tabs').childElementCount)$('tabs').innerHTML=categories.map((c,i)=>'<button data-site="switchTab" data-num="'+i+'">'+c+'</button>').join('')
@@ -564,10 +564,10 @@ lifeObserver?.disconnect()
 $('charts').classList.toggle('story',tab===6)
 if(tab===6){chartResize?.disconnect();renderLife(year);return}
 let field=['date','club','dir','genres','countries','decade'][tab],freq=new Map();
-for(let f of (tab===1?all:tab===3||tab===4?known:subset)){let values=tab===0?[f.date.slice(0,4)]:tab===5?[dec(f)]:[f[field]].flat();for(let s of values)if(s)freq.set(s,(freq.get(s)||0)+1)}
+for(let f of (tab===1?all:tab===3?withGenres:tab===4?withCountries:subset)){let values=tab===0?[f.date.slice(0,4)]:tab===5?[dec(f)]:[f[field]].flat();for(let s of values)if(s)freq.set(s,(freq.get(s)||0)+1)}
 items=[...freq].sort((a,b)=>tab===0||tab===5?a[0].localeCompare(b[0]):b[1]-a[1]);if(tab===2)items=items.slice(0,15);
 let max=Math.max(...items.map(x=>x[1])),bars=tab===0||tab===5;
-let chart=$('charts');chart.innerHTML='<h2>'+['Кинопоказы и программы по годам','Все направления клуба','Режиссёры по числу показов','Жанры фильмов','Страны производства','Когда выходили фильмы'][tab]+'</h2><p>'+(['','', 'Первые 15 позиций по числу показов. ','Показов с данными: '+known.length+'. ','Показов с данными: '+known.length+'. ','Только записи с одним годом выпуска. '][tab])+'Нажмите на столбец или строку, чтобы открыть подборку.</p><div class="'+(bars?'bars':'')+'">'+items.map(([s,n],i)=>'<button class="'+(bars?'':'line')+'" data-site="drill" data-num="'+i+'">'+(bars?n+'<i style="height:'+Math.max(3,n/max*226)+'px"></i>'+s:'<span>'+esc(s)+'</span><i style="width:'+100*n/max+'%"></i><b>'+n+'</b>')+'</button>').join('')+'</div>'
+let chart=$('charts');chart.innerHTML='<h2>'+['Кинопоказы и программы по годам','Все направления клуба','Режиссёры по числу показов','Жанры фильмов','Страны производства','Когда выходили фильмы'][tab]+'</h2><p>'+(['','', 'Первые 15 позиций по числу показов. ','Показов с данными: '+withGenres.length+'. ','Показов с данными: '+withCountries.length+'. ','Только записи с одним годом выпуска. '][tab])+'Нажмите на столбец или строку, чтобы открыть подборку.</p><div class="'+(bars?'bars':'')+'">'+items.map(([s,n],i)=>'<button class="'+(bars?'':'line')+'" data-site="drill" data-num="'+i+'">'+(bars?n+'<i style="height:'+Math.max(3,n/max*226)+'px"></i>'+s:'<span>'+esc(s)+'</span><i style="width:'+100*n/max+'%"></i><b>'+n+'</b>')+'</button>').join('')+'</div>'
  configureChart(chart,bars)
  if(allowMotion()&&changed)chart.lastElementChild.classList.add('chartReveal')
 }
