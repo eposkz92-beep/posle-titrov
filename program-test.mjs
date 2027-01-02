@@ -9,9 +9,10 @@ function $(id){
  return elements.get(id)
 }
 const fixed=Date.parse('2026-12-18T19:30:00Z')
+let clickHandler
 const state={
  Date:class extends Date {static now(){return fixed}},
- document:{addEventListener(){}},$: $,setInterval(){},URL,AbortSignal,films:[],window:{},duration:String,
+ document:{addEventListener(type,fn){if(type==='click')clickHandler=fn},querySelector:()=>null},$: $,setInterval(){},URL,AbortSignal,films:[],window:{},duration:String,
  dateText:String,esc:s=>String(s).replaceAll('<','&lt;'),fmt:String
 }
 const source=['club.js','program.js'].map(n=>readFileSync('public/'+n,'utf8')).join('\n')
@@ -89,6 +90,26 @@ state.fetch=async url=>{
 await app.refresh()
 assert.equal(app.groupPaired(app.upcoming()).length,2)
 assert.equal(($('program').innerHTML.match(/meetingPaired/g)||[]).length,0)
+
+// Optimistic RSVP: button flips immediately before Firestore transaction resolves, and rolls back on failure
+app.update(true,[],{'vk-2027-01-02-0':2})
+let finishTx
+state.window.etvAccount={togglePlan:()=>new Promise(resolve=>{finishTx=resolve})}
+const clickBtn={dataset:{going:'vk-2027-01-02-0'}}
+const clickPromise=clickHandler({target:{closest:sel=>sel.includes('[data-going]')?clickBtn:null}})
+assert.match($('program').innerHTML,/data-going="vk-2027-01-02-0" aria-pressed="true" aria-busy="true">✓ Я приду <span[^>]*>· 3<\/span>/)
+// Even if a stale snapshot arrives mid-flight, the optimistic state holds without flickering
+app.update(true,[],{'vk-2027-01-02-0':2})
+assert.match($('program').innerHTML,/data-going="vk-2027-01-02-0" aria-pressed="true" aria-busy="true">✓ Я приду <span[^>]*>· 3<\/span>/)
+// When Firestore snapshot commits right before promise resolves, count stays 3 (no double-count)
+app.update(true,['vk-2027-01-02-0'],{'vk-2027-01-02-0':3})
+finishTx()
+await clickPromise
+assert.match($('program').innerHTML,/data-going="vk-2027-01-02-0" aria-pressed="true">✓ Я приду <span[^>]*>· 3<\/span>/)
+// On error, reverts cleanly back to previous state
+state.window.etvAccount={togglePlan:async()=>{throw Error('network')}}
+await clickHandler({target:{closest:sel=>sel.includes('[data-going]')?clickBtn:null}})
+assert.match($('program').innerHTML,/data-going="vk-2027-01-02-0" aria-pressed="true">✓ Я приду <span[^>]*>· 3<\/span>/)
 
 // Parser checks for nested guillemets, paired posts, and journal merge deduplication
 const {extractGuillemets,parseWall,mergeVkIntoJournal}=await import('./vk-sync.mjs')

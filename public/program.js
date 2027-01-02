@@ -42,12 +42,14 @@ const clubAgenda=(()=>{
  }
  const savedKey='etv:agenda'
  let all=[],loading=true,failed=false,month='',selected='',busy=false,lastChecked=0
- let responses={},counts={},plans=new Set(),member=false
+ let responses={},counts={},plans=new Set(),member=false,pending=new Map()
  const upcoming=()=>all.filter(e=>e.end>Date.now())
+ const isGoing=id=>pending.has(id)?pending.get(id).yes:plans.has(id)
+ const planCount=id=>pending.has(id)?pending.get(id).count:(counts[id]||0)
  // plain: the button as a guest sees it, for the slide saved until the next visit.
  function control(e,plain=false){
-  const yes=!plain&&plans.has(e.id),n=plain?0:counts[e.id]
-  return '<button type="button" class="rsvp" data-going="'+e.id+'" aria-pressed="'+yes+'">'+(yes?'✓ Я приду':'Я приду')+(n>0?' <span aria-label="Планируют прийти">· '+n+'</span>':'')+'</button>'
+  const yes=!plain&&isGoing(e.id),n=plain?0:planCount(e.id),busy=!plain&&pending.has(e.id)
+  return '<button type="button" class="rsvp" data-going="'+e.id+'" aria-pressed="'+yes+'"'+(busy?' aria-busy="true"':'')+'>'+(yes?'✓ Я приду':'Я приду')+(n>0?' <span aria-label="Планируют прийти">· '+n+'</span>':'')+'</button>'
  }
  function groupPaired(list){
   const groups=[],byShared=new Map()
@@ -104,7 +106,7 @@ const clubAgenda=(()=>{
   $('program').innerHTML=sorted.length?groupPaired(sorted).map(pairedCard).join(''):events.length?'<p class="noDateMatch">На выбранные даты встреч пока нет. <button type="button" data-day="" class="all">Показать все</button></p>':empty()
   grid()
   const alerts=[]
-  for(const e of all.filter(e=>plans.has(e.id))){
+  for(const e of all.filter(e=>isGoing(e.id))){
    if(e.end>now){
     alerts.push((now>=e.start?'Уже идёт':e.date===today()?'Сегодня':e.date===day(now+86400000)?'Завтра':dateText(e.date))+' · '+e.time+' — '+esc(e.title))
    }else{
@@ -245,11 +247,30 @@ const clubAgenda=(()=>{
    if(!window.etvAccount?.openForProgram){navigate('profile');return}
    window.etvAccount.openForProgram();return
   }
-  b.disabled=true
-  try{await window.etvAccount.togglePlan(e,plans.has(e.id))}
-  catch{b.closest('.actions').querySelector('.planError')?.remove();b.insertAdjacentHTML('afterend','<span class="planError" role="alert">Не удалось сохранить. Попробуйте снова.</span>')}
-  finally{b.disabled=false}
+  if(pending.has(e.id))return
+  const remove=plans.has(e.id)
+  const targetCount=Math.max(0,(counts[e.id]||0)+(remove?-1:1))
+  pending.set(e.id,{yes:!remove,count:targetCount})
+  render()
+  try{
+   await window.etvAccount.togglePlan(e,remove)
+   if(plans.has(e.id)===remove){
+    if(remove)plans.delete(e.id);else plans.add(e.id)
+    counts[e.id]=targetCount
+   }
+   pending.delete(e.id)
+   render()
+  }catch{
+   pending.delete(e.id)
+   render()
+   const live=document.querySelector('[data-going="'+e.id+'"]')
+   const box=live?.closest('.actions')
+   if(box){
+    box.querySelector('.planError')?.remove()
+    box.insertAdjacentHTML('beforeend','<span class="planError" role="alert">Не удалось сохранить. Попробуйте снова.</span>')
+   }
+  }
  })
  return {sheet,init,render,refresh,upcoming,card,control,groupPaired,connected:()=>!failed&&!loading,events:()=>all,today,
-  update(session,ids,numbers,feedback={}){responses=feedback;member=session;plans=new Set(ids);counts=numbers;render()}}
+  update(session,ids,numbers,feedback={}){responses=feedback;member=session;if(!session)pending.clear();plans=new Set(ids);counts=numbers;render()}}
 })()
