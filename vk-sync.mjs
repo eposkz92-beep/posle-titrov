@@ -564,11 +564,12 @@ async function main() {
 
   for (const ev of events) {
     const isAgenda = ev.date >= agendaStart;
-    const isPastJournal = ev.date >= VK_SINCE && ev.date <= today;
+    const eventEndMs = Date.parse(`${ev.date}T${ev.time || '16:00'}:00+05:00`) + 2 * 3600000;
+    const isPastJournal = ev.date >= VK_SINCE && Date.now() >= eventEndMs;
     if (!isAgenda && !isPastJournal) continue;
     const slot = `${ev.date}|${ev.club}`;
     const isNewPast = isPastJournal && !existingSlots.has(slot);
-    const isUpcoming = ev.date >= today;
+    const isUpcoming = Date.now() < eventEndMs;
 
     let posterRel = '';
     const file = `public/posters/vk-${ev.postId}.jpg`;
@@ -624,7 +625,7 @@ async function main() {
           cover = `p:vk-${ev.postId}.jpg`;
         }
         if (cover) extras.cover = cover;
-      } else if (!isBook && posterRel) {
+      } else if (!isBook && posterRel && !ev.isPaired) {
         extras.poster = posterRel;
       }
       vkJournalMap.set(slot, {

@@ -49,13 +49,34 @@ const clubAgenda=(()=>{
   const yes=!plain&&plans.has(e.id),n=plain?0:counts[e.id]
   return '<button type="button" class="rsvp" data-going="'+e.id+'" aria-pressed="'+yes+'">'+(yes?'✓ Я приду':'Я приду')+(n>0?' <span aria-label="Планируют прийти">· '+n+'</span>':'')+'</button>'
  }
- function card(e){
+ function groupPaired(list){
+  const groups=[],byShared=new Map()
+  for(const e of list){
+   const key=e.poster&&e.link?e.poster+'|'+e.link:''
+   if(key&&byShared.has(key)){byShared.get(key).push(e);continue}
+   const g=[e]
+   groups.push(g)
+   if(key)byShared.set(key,g)
+  }
+  return groups
+ }
+ function meetingBody(e,withLink=true){
   const tone=clubInfo[e.index][1]
   const weekday=new Date(e.date+'T12:00:00Z').toLocaleDateString('ru',{weekday:'long',timeZone:'UTC'})
   const shortDate=new Date(e.date+'T12:00:00Z').toLocaleDateString('ru',{day:'numeric',month:'long',timeZone:'UTC'})
-  return '<article class="meeting" style="--accent:'+tone+'"><div class="programPoster">'+(e.poster?'<img src="'+esc(e.poster)+'" alt="" loading="lazy">':clubEmblem(e.index))+'</div><div class="programText"><div class="meetingMeta"><time datetime="'+e.date+'T'+e.time+':00+05:00">'+shortDate+', '+weekday+' · '+e.time+'</time><a class="meetingClub" href="#club-'+e.index+'">'+esc(e.club)+'</a></div><h3>'+esc(e.title)+'</h3>'+
+  return '<div class="programText" style="--accent:'+tone+'"><div class="meetingMeta"><time datetime="'+e.date+'T'+e.time+':00+05:00">'+shortDate+', '+weekday+' · '+e.time+'</time><a class="meetingClub" href="#club-'+e.index+'">'+esc(e.club)+'</a></div><h3>'+esc(e.title)+'</h3>'+
   '<p>'+[e.year,e.estimated?'':duration(e.min),e.description].filter(Boolean).map(esc).join(' · ')+'</p><div class="actions">'+control(e)+
-  (e.link?'<a class="meetingLink" href="'+esc(e.link)+'" target="_blank" rel="noopener">Анонс</a>':'')+'</div></div></article>'
+  (withLink&&e.link?'<a class="meetingLink" href="'+esc(e.link)+'" target="_blank" rel="noopener">Анонс</a>':'')+'</div></div>'
+ }
+ function card(e){
+  const tone=clubInfo[e.index][1]
+  return '<article class="meeting" style="--accent:'+tone+'"><div class="programPoster">'+(e.poster?'<img src="'+esc(e.poster)+'" alt="" loading="lazy">':clubEmblem(e.index))+'</div>'+meetingBody(e,true)+'</article>'
+ }
+ function pairedCard(group){
+  if(group.length===1)return card(group[0])
+  const first=group[0],tone=clubInfo[first.index][1]
+  return '<article class="meeting meetingPaired" style="--accent:'+tone+'"><div class="programPoster"><img src="'+esc(first.poster)+'" alt="" loading="lazy"></div><div class="pairedItems">'+
+   group.map((e,i)=>meetingBody(e,i===group.length-1)).join('')+'</div></article>'
  }
  function empty(){
   return '<div class="noShows"><div><strong>'+(loading?'Загружаем афишу…':failed?'Афиша временно недоступна':'Ближайших встреч пока нет')+'</strong><p>По субботам собирается киноклуб, по воскресеньям — книжный, артхаус и другие направления.</p></div><a class="all" href="'+instagram+'" target="_blank" rel="noopener">Анонсы в Instagram</a></div>'
@@ -80,7 +101,7 @@ const clubAgenda=(()=>{
   const sun=day(stamp(today())+((7-fri)%7)*86400000)
   const weekend=events.filter(e=>e.date<=sun&&e.start>=stamp(sun)-86400000)
   if(!loading&&typeof showMeetings==='function')showMeetings((weekend.length?weekend:events.slice(0,2)).slice(0,4))
-  $('program').innerHTML=sorted.length?sorted.map(card).join(''):events.length?'<p class="noDateMatch">На выбранные даты встреч пока нет. <button type="button" data-day="" class="all">Показать все</button></p>':empty()
+  $('program').innerHTML=sorted.length?groupPaired(sorted).map(pairedCard).join(''):events.length?'<p class="noDateMatch">На выбранные даты встреч пока нет. <button type="button" data-day="" class="all">Показать все</button></p>':empty()
   grid()
   const alerts=[]
   for(const e of all.filter(e=>plans.has(e.id))){
@@ -229,6 +250,6 @@ const clubAgenda=(()=>{
   catch{b.closest('.actions').querySelector('.planError')?.remove();b.insertAdjacentHTML('afterend','<span class="planError" role="alert">Не удалось сохранить. Попробуйте снова.</span>')}
   finally{b.disabled=false}
  })
- return {sheet,init,render,refresh,upcoming,card,control,connected:()=>!failed&&!loading,events:()=>all,today,
+ return {sheet,init,render,refresh,upcoming,card,control,groupPaired,connected:()=>!failed&&!loading,events:()=>all,today,
   update(session,ids,numbers,feedback={}){responses=feedback;member=session;plans=new Set(ids);counts=numbers;render()}}
 })()

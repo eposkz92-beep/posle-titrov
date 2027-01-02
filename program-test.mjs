@@ -66,6 +66,30 @@ state.fetch=async url=>{
 await app.refresh()
 assert.equal(app.upcoming().length,0)
 
+// Paired VK afisha sharing one poster+link renders as ONE paired block (not two duplicate posters)
+const pairedSat=['02.01.2027','16:00','Киноклуб','Займемся любовью','1960','','Джордж Кьюкор · Сюжет 1','posters/vk-3149.jpg','https://vk.ru/wall-49739201_3149','','Готово','vk-2027-01-02-0']
+const pairedSun=['03.01.2027','16:00','Артхаус-клуб','Непрощенный','1992','','Клинт Иствуд · Сюжет 2','posters/vk-3149.jpg','https://vk.ru/wall-49739201_3149','','Готово','vk-2027-01-03-2']
+state.fetch=async url=>{
+ if(url.endsWith('agenda.json'))return {ok:true,text:async()=>JSON.stringify({checked:'2027-01-01T17:00:00Z',rows:[pairedSat,pairedSun]})}
+ return {ok:true,text:async()=>csv([['Дата','Название фильма/книги']])}
+}
+await app.refresh()
+assert.equal(app.upcoming().length,2)
+assert.equal(app.groupPaired(app.upcoming()).length,1)
+assert.equal(($('program').innerHTML.match(/posters\/vk-3149\.jpg/g)||[]).length,1)
+assert.match($('program').innerHTML,/meetingPaired/)
+assert.equal(($('program').innerHTML.match(/data-going=/g)||[]).length,2)
+
+// When a single post replaces one day, each day renders separately with its own poster
+const singleSat=['02.01.2027','16:00','Киноклуб','Займемся любовью','1960','','Джордж Кьюкор · Сюжет 1','posters/vk-3150.jpg','https://vk.ru/wall-49739201_3150','','Готово','vk-2027-01-02-0']
+state.fetch=async url=>{
+ if(url.endsWith('agenda.json'))return {ok:true,text:async()=>JSON.stringify({checked:'2027-01-02T05:00:00Z',rows:[singleSat,pairedSun]})}
+ return {ok:true,text:async()=>csv([['Дата','Название фильма/книги']])}
+}
+await app.refresh()
+assert.equal(app.groupPaired(app.upcoming()).length,2)
+assert.equal(($('program').innerHTML.match(/meetingPaired/g)||[]).length,0)
+
 // Parser checks for nested guillemets, paired posts, and journal merge deduplication
 const {extractGuillemets,parseWall,mergeVkIntoJournal}=await import('./vk-sync.mjs')
 const nested=extractGuillemets('«Подростковый секс и смерть в лагере «Миазма»» (2026)')

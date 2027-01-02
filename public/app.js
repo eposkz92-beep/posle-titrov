@@ -110,6 +110,28 @@ async function meetingSlide(e){
   tint:'rgb('+rgb+')',on:light>.18?'#0b0805':'#fff',text:[author,e.club].filter(Boolean).join('. '),
   actions:plain=>clubAgenda.control(e,plain)+(e.link?'<a class="btn secondary" href="'+esc(e.link)+'" target="_blank" rel="noopener">Анонс</a>':'')}
 }
+async function pairedMeetingSlide(group){
+ if(group.length===1)return meetingSlide(group[0])
+ const first=group[0],[,tone]=clubInfo[first.index],badge='club-badge-'+first.index+'.png'
+ let img=first.poster||badge,rgb=null
+ try{
+  const image=await loadImage(img)
+  if(first.poster&&new URL(img,location.href).origin===location.origin)rgb=posterColor(image)
+ }catch{img=badge}
+ rgb||=[1,3,5].map(i=>parseInt(tone.slice(i,i+2),16))
+ const light=rgb.map(x=>(x/=255)<=.03928?x/12.92:((x+.055)/1.055)**2.4).reduce((sum,x,i)=>sum+x*[.2126,.7152,.0722][i],0)
+ const fmtDate=e=>new Date(e.date+'T12:00:00Z').toLocaleDateString('ru',{day:'numeric',month:'long',timeZone:'UTC'})
+ const fmtWeekday=e=>{const w=new Date(e.date+'T12:00:00Z').toLocaleDateString('ru',{weekday:'long',timeZone:'UTC'});return w[0].toUpperCase()+w.slice(1)}
+ const sameMonth=group.every(e=>e.date.slice(0,7)===first.date.slice(0,7))
+ const sameTime=group.every(e=>e.time===first.time)
+ const tag=sameMonth&&sameTime
+  ?group.map(e=>Number(e.date.slice(8))).join(' и ')+' '+fmtDate(first).replace(/^\d+\s+/,'')+', '+first.time
+  :group.map(e=>fmtDate(e)+', '+e.time).join(' · ')
+ const text=group.map(e=>fmtWeekday(e)+', '+e.time+' — '+e.club).join('. ')
+ return {meeting:true,until:Math.max(...group.map(e=>e.end)),title:group.map(e=>e.title).join(' · '),tag,img,
+  tint:'rgb('+rgb+')',on:light>.18?'#0b0805':'#fff',text,
+  actions:()=>'<a class="btn" href="#agenda">Афиша и запись</a>'+(first.link?'<a class="btn secondary" href="'+esc(first.link)+'" target="_blank" rel="noopener">Анонс</a>':'')}
+}
 // Keeps «Я приду» on the open slide in step with the member's plans.
 function refreshGoing(list){
  const button=$('feature').querySelector('[data-going]')
@@ -121,12 +143,13 @@ function refreshGoing(list){
 }
 async function showMeetings(list){
  refreshGoing(list)
- const keys=list.map(e=>JSON.stringify([e.id,e.date,e.time,e.end,e.title,e.poster,e.description,e.link])),key=keys.join()
+ const grouped=typeof clubAgenda.groupPaired==='function'?clubAgenda.groupPaired(list):list.map(e=>[e])
+ const keys=grouped.map(g=>JSON.stringify(g.map(e=>[e.id,e.date,e.time,e.end,e.title,e.poster,e.description,e.link]))),key=keys.join()
  if(key===meetingKey&&shownSlide)return
  meetingKey=key
- const next=await Promise.all(list.map((e,i)=>{
-  // An unchanged meeting keeps its slide, so fresh data does not redraw the one on screen.
-  if(!meetingSlides.has(keys[i]))meetingSlides.set(keys[i],meetingSlide(e))
+ const next=await Promise.all(grouped.map((g,i)=>{
+  // An unchanged meeting (or paired weekend afisha) keeps its slide without redrawing.
+  if(!meetingSlides.has(keys[i]))meetingSlides.set(keys[i],pairedMeetingSlide(g))
   return meetingSlides.get(keys[i])
  }))
  if(key!==meetingKey)return
